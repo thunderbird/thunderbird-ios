@@ -59,29 +59,48 @@ struct DrawerView: View {
 
 #Preview("Account Drawer") {
     @Previewable @State var accountManager: AccountManager = AccountManager()
+    @Previewable @State var mailboxManager: UnifiedMailboxManager = UnifiedMailboxManager()
     @Previewable @State var showDrawer: Bool = true
 
     DrawerView(showDrawer: $showDrawer)
         .environment(accountManager)
+        .environment(mailboxManager)
 }
 
 /// The scrollable contents of the drawer: one `AccountFolderDisclosureView` for each account in the `AccountManager`.
 ///
-/// A new `FolderManager` is created for every account each time the body is evaluated.
+/// Each account's folders come from its `MailboxManager` in the `UnifiedMailboxManager`, which keeps them while the
+/// drawer is closed. Every time the drawer opens, the managers are brought in line with the accounts and each account's
+/// mailboxes are fetched again. A failed fetch is shown in the app's error alert, and the account keeps the folders
+/// from its last successful fetch.
 ///
 /// - Parameter showDrawer: Whether the drawer is visible. The view doesn't read or change it.
+/// - Important: Folders are fetched when the drawer opens, not at launch. The inbox load and the folder `LIST` share
+///   one IMAP connection that doesn't serialise commands, so starting both at launch would make them overlap (#499).
 struct DrawerContent: View {
     @Environment(AccountManager.self) private var accountManager: AccountManager
+    @Environment(UnifiedMailboxManager.self) private var unifiedMailboxManager: UnifiedMailboxManager
     @Binding var showDrawer: Bool
 
     var body: some View {
         VStack(alignment: .leading) {
-            ForEach(accountManager.allAccounts) { account in
-                let mailboxes: FolderManager = FolderManager(account: account)
+            ForEach(unifiedMailboxManager.mailboxManagers, id: \.account.id) { manager in
                 AccountFolderDisclosureView()
-                    .environment(mailboxes)
+                    .environment(manager.folderManager)
+                    .error(error(of: manager))
             }
         }
+        .task {
+            unifiedMailboxManager.update(accounts: accountManager.allAccounts)
+            await unifiedMailboxManager.refreshMailboxes()
+        }
+    }
+
+    // The manager's error as the alert's binding; dismissing the alert clears it
+    private func error(of manager: MailboxManager) -> Binding<Error?> {
+        Binding(
+            get: { manager.error },
+            set: { manager.error = $0 as? AccountError })
     }
 }
 

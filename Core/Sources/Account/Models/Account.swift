@@ -351,6 +351,107 @@ extension Account {
     }
 }
 
+/// Extends `Account` with mailbox operations on the account's incoming server, for IMAP and JMAP alike.
+///
+/// These run off the main actor with the account's shared client, and take and return only `Sendable` values, so
+/// main-actor code such as `MailboxManager` can call them without handing a client across actors.
+extension Account {
+    /// Fetch every mailbox on the account's incoming server.
+    ///
+    /// - Parameter previous: Mailboxes from an earlier fetch. An IMAP mailbox with the same name keeps its `id`,
+    ///   because IMAP has no stable mailbox identifiers of its own.
+    /// - Throws: An error if connecting, signing in or listing fails.
+    /// - Returns: The mailboxes, in the order the server listed them.
+    public func mailboxes(previous: [Mailbox] = []) async throws -> [Mailbox] {
+        switch emailProtocol {
+        case .imap:
+            let client: IMAPClient = try await imapClient
+            let listed: [(IMAP.Mailbox, IMAP.Mailbox.Status?)] = try await client.list()
+            let ids: [String: String] = Dictionary(previous.map { ($0.name, $0.id) }, uniquingKeysWith: { first, _ in first })
+            return listed.map { Mailbox($0, id: ids[$0.0.path.name.description]) }  // Transfer ids from previous list
+        case .jmap:
+            let client: JMAPClient = try await jmapClient
+            return try await client.mailboxes().map { Mailbox($0) }
+        }
+    }
+
+    /// Fetch the emails in a mailbox, newest first.
+    ///
+    /// - Parameter mailbox: The mailbox to fetch from.
+    /// - Throws: An error if connecting, selecting the mailbox or fetching fails.
+    /// - Returns: The mailbox's emails.
+    public func emails(inMailbox mailbox: Mailbox) async throws -> [Email] {
+        switch emailProtocol {
+        case .imap:
+            return try await emails(in: mailbox)
+        case .jmap:
+            let client: JMAPClient = try await jmapClient
+            return try await client.emails(in: JMAP.Mailbox(name: mailbox.name, id: mailbox.id)).map { Email($0) }
+        }
+    }
+
+    /// Create a mailbox with the given name.
+    ///
+    /// - Parameter name: The full name of the new mailbox.
+    /// - Throws: An error if the server refuses or the request fails.
+    public func createMailbox(_ name: String) async throws {
+        switch emailProtocol {
+        case .imap:
+            try await imapClient.create(mailbox: IMAP.Mailbox.Name(name))
+        case .jmap:
+            try await jmapClient.create(mailbox: JMAP.Mailbox(name: name))
+        }
+    }
+
+    /// Rename a mailbox.
+    ///
+    /// - Parameters:
+    ///   - mailbox: The mailbox to rename.
+    ///   - name: Its new full name.
+    /// - Throws: An error if the server refuses or the request fails.
+    public func rename(_ mailbox: Mailbox, to name: String) async throws {
+        switch emailProtocol {
+        case .imap:
+            try await imapClient.rename(mailbox: IMAP.Mailbox.Name(mailbox.name), to: IMAP.Mailbox.Name(name))
+        case .jmap:
+            try await jmapClient.update(mailbox: JMAP.Mailbox(name: name, isSubscribed: mailbox.isSubscribed, id: mailbox.id))
+        }
+    }
+
+    /// Delete a mailbox.
+    ///
+    /// - Parameter mailbox: The mailbox to delete.
+    /// - Throws: An error if the server refuses or the request fails.
+    public func delete(_ mailbox: Mailbox) async throws {
+        switch emailProtocol {
+        case .imap:
+            try await imapClient.delete(mailbox: IMAP.Mailbox.Name(mailbox.name))
+        case .jmap:
+            try await jmapClient.destroy(mailbox: JMAP.Mailbox(name: mailbox.name, id: mailbox.id))
+        }
+    }
+
+    /// Subscribe to a mailbox, or unsubscribe from it.
+    ///
+    /// - Parameters:
+    ///   - mailbox: The mailbox to change.
+    ///   - isSubscribed: Whether the account should be subscribed to it.
+    /// - Throws: An error if the server refuses or the request fails.
+    public func setSubscribed(_ mailbox: Mailbox, _ isSubscribed: Bool) async throws {
+        switch emailProtocol {
+        case .imap:
+            let client: IMAPClient = try await imapClient
+            if isSubscribed {
+                try await client.subscribe(mailbox: IMAP.Mailbox.Name(mailbox.name))
+            } else {
+                try await client.unsubscribe(mailbox: IMAP.Mailbox.Name(mailbox.name))
+            }
+        case .jmap:
+            try await jmapClient.update(mailbox: JMAP.Mailbox(name: mailbox.name, isSubscribed: isSubscribed, id: mailbox.id))
+        }
+    }
+}
+
 /// Private extension providing DNS-based checks for fastmail domains.
 private extension EmailAddress {
     /// Checks asynchronously whether the email address is a Fastmail address by querying MX records.

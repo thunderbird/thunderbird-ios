@@ -13,7 +13,7 @@ import Foundation
 ///
 /// This file also contains helpers to construct a `Mailbox` from IMAP and JMAP
 /// types and heuristics for mapping IMAP paths to JMAP-like roles and rights.
-public struct Mailbox: CustomStringConvertible, Hashable, Identifiable {
+public struct Mailbox: CustomStringConvertible, Hashable, Identifiable, Sendable {
     /// The standardized mailbox role adopted from `JMAP.Mailbox.Role`.
     ///
     /// Roles identify well-known folders such as `inbox`, `sent`, or `trash`.

@@ -125,9 +125,11 @@ struct EmailListView: View {
 #Preview("Email List View") {
     @Previewable @State var flags: FeatureFlags = FeatureFlags(distribution: .current)
     @Previewable @State var accountManager: AccountManager = AccountManager()
+    @Previewable @State var mailboxManager: UnifiedMailboxManager = UnifiedMailboxManager()
 
     EmailListView()
         .environment(accountManager)
+        .environment(mailboxManager)
         .environment(flags)
 }
 
