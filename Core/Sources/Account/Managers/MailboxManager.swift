@@ -60,7 +60,12 @@ public final class MailboxManager {
     ///
     /// - Parameter name: The name of the mailbox to create.
     public func createMailbox(_ name: String) async {
-        await perform { account in try await account.createMailbox(name) }
+        do {
+            try await account.createMailbox(name)
+            await refreshMailboxes()
+        } catch {
+            self.error = AccountError(error)
+        }
     }
 
     /// Rename the specified mailbox.
@@ -69,28 +74,48 @@ public final class MailboxManager {
     ///   - mailbox: The `Mailbox` to apply the change to.
     ///   - name: The new name of the mailbox.
     public func rename(_ mailbox: Mailbox, to name: String) async {
-        await perform { account in try await account.rename(mailbox, to: name) }
+        do {
+            try await account.rename(mailbox, to: name)
+            await refreshMailboxes()
+        } catch {
+            self.error = AccountError(error)
+        }
     }
 
     /// Delete the specified mailbox.
     ///
     /// - Parameter mailbox: The `Mailbox` to delete.
     public func delete(_ mailbox: Mailbox) async {
-        await perform { account in try await account.delete(mailbox) }
+        do {
+            try await account.delete(mailbox)
+            await refreshMailboxes()
+        } catch {
+            self.error = AccountError(error)
+        }
     }
 
     /// Subscribe to the specified mailbox.
     ///
     /// - Parameter mailbox: The `Mailbox` to subscribe to.
     public func subscribe(_ mailbox: Mailbox) async {
-        await perform { account in try await account.setSubscribed(mailbox, true) }
+        do {
+            try await account.setSubscribed(mailbox, true)
+            await refreshMailboxes()
+        } catch {
+            self.error = AccountError(error)
+        }
     }
 
     /// Unsubscribe from the specified mailbox.
     ///
     /// - Parameter mailbox: The `Mailbox` to unsubscribe from.
     public func unsubscribe(_ mailbox: Mailbox) async {
-        await perform { account in try await account.setSubscribed(mailbox, false) }
+        do {
+            try await account.setSubscribed(mailbox, false)
+            await refreshMailboxes()
+        } catch {
+            self.error = AccountError(error)
+        }
     }
 
     /// Refresh the list of mailboxes from the server, then rebuild the folder tree.
@@ -102,16 +127,6 @@ public final class MailboxManager {
         do {
             mailboxes = try await account.mailboxes(previous: mailboxes)
             await folderManager.refreshFolders(mailboxes: mailboxes)
-        } catch {
-            self.error = AccountError(error)
-        }
-    }
-
-    // Run one change on the server, passing `change` this manager's account, then refresh; any failure goes to `error`
-    private func perform(_ change: @Sendable (Account) async throws -> Void) async {
-        do {
-            try await change(account)
-            await refreshMailboxes()
         } catch {
             self.error = AccountError(error)
         }
