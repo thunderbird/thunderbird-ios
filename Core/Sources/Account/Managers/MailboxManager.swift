@@ -60,7 +60,7 @@ public final class MailboxManager {
     ///
     /// - Parameter name: The name of the mailbox to create.
     public func createMailbox(_ name: String) async {
-        await perform { try await $0.createMailbox(name) }
+        await perform { account in try await account.createMailbox(name) }
     }
 
     /// Rename the specified mailbox.
@@ -69,28 +69,28 @@ public final class MailboxManager {
     ///   - mailbox: The `Mailbox` to apply the change to.
     ///   - name: The new name of the mailbox.
     public func rename(_ mailbox: Mailbox, to name: String) async {
-        await perform { try await $0.rename(mailbox, to: name) }
+        await perform { account in try await account.rename(mailbox, to: name) }
     }
 
     /// Delete the specified mailbox.
     ///
     /// - Parameter mailbox: The `Mailbox` to delete.
     public func delete(_ mailbox: Mailbox) async {
-        await perform { try await $0.delete(mailbox) }
+        await perform { account in try await account.delete(mailbox) }
     }
 
     /// Subscribe to the specified mailbox.
     ///
     /// - Parameter mailbox: The `Mailbox` to subscribe to.
     public func subscribe(_ mailbox: Mailbox) async {
-        await perform { try await $0.setSubscribed(mailbox, true) }
+        await perform { account in try await account.setSubscribed(mailbox, true) }
     }
 
     /// Unsubscribe from the specified mailbox.
     ///
     /// - Parameter mailbox: The `Mailbox` to unsubscribe from.
     public func unsubscribe(_ mailbox: Mailbox) async {
-        await perform { try await $0.setSubscribed(mailbox, false) }
+        await perform { account in try await account.setSubscribed(mailbox, false) }
     }
 
     /// Refresh the list of mailboxes from the server, then rebuild the folder tree.
@@ -107,7 +107,7 @@ public final class MailboxManager {
         }
     }
 
-    // Run one change on the server, then refresh; any failure goes to `error`
+    // Run one change on the server, passing `change` this manager's account, then refresh; any failure goes to `error`
     private func perform(_ change: @Sendable (Account) async throws -> Void) async {
         do {
             try await change(account)
