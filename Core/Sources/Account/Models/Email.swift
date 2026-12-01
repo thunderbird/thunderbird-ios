@@ -54,7 +54,7 @@ public struct Email: CustomStringConvertible, Identifiable, Sendable {
     ///   - flags: The set of flags associated with the email.
     ///   - labels: The set of labels associated with the email.
     ///   - blobid: The id of the blob associated with the email
-    ///   - uid: The id of the user associated with the email.
+    ///   - uid: The email's IMAP UID, which identifies it within its mailbox.
     ///   - mailboxName: The full name of the IMAP mailbox the email was fetched from, if known.
     ///   - uidValidity: The mailbox's UIDVALIDITY when the email was fetched, if known.
     ///   - id: The unique identifier for the email. If none is provided, one will be generated.
