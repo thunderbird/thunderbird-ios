@@ -32,6 +32,7 @@ public struct Email: CustomStringConvertible, Identifiable, Sendable {
     public let blobID: String?
     public let uid: UID?
     public let mailboxName: String?  // IMAP mailbox the email was fetched from; `uid` is only unique within it
+    public let uidValidity: UIDValidity?  // That mailbox's UIDVALIDITY when fetched; `uid` is stale once it changes
     public let id: String  // IMAP message ID
 
     /// Creates a new Email instance with the specified properties.
@@ -55,6 +56,7 @@ public struct Email: CustomStringConvertible, Identifiable, Sendable {
     ///   - blobid: The id of the blob associated with the email
     ///   - uid: The id of the user associated with the email.
     ///   - mailboxName: The full name of the IMAP mailbox the email was fetched from, if known.
+    ///   - uidValidity: The mailbox's UIDVALIDITY when the email was fetched, if known.
     ///   - id: The unique identifier for the email. If none is provided, one will be generated.
     ///
     /// - Discussion:
@@ -78,6 +80,7 @@ public struct Email: CustomStringConvertible, Identifiable, Sendable {
         blobID: String? = nil,
         uid: UID? = nil,
         mailboxName: String? = nil,
+        uidValidity: UIDValidity? = nil,
         id: String? = nil
     ) {
         self.from = from
@@ -98,6 +101,7 @@ public struct Email: CustomStringConvertible, Identifiable, Sendable {
         self.blobID = blobID
         self.uid = uid
         self.mailboxName = mailboxName
+        self.uidValidity = uidValidity
         self.id = id ?? UUID().uuidString(1)
     }
 
@@ -135,7 +139,8 @@ extension Email {
     /// - Parameters:
     ///   - message: The IMAP message to convert.
     ///   - mailboxName: The full name of the mailbox the message was fetched from, if known.
-    init(_ message: IMAP.Message, mailboxName: String? = nil) {
+    ///   - uidValidity: The mailbox's UIDVALIDITY when the message was fetched, if known.
+    init(_ message: IMAP.Message, mailboxName: String? = nil, uidValidity: UIDValidity? = nil) {
         self.init(
             from: message.envelope.from,
             sender: message.envelope.sender,
@@ -154,6 +159,7 @@ extension Email {
             labels: message.gmailLabels,
             uid: message.uid,
             mailboxName: mailboxName,
+            uidValidity: uidValidity,
             id: message.emailID ?? message.gmailID
         )
     }
