@@ -5,8 +5,7 @@ description: Start a local GreenMail IMAP/SMTP server, seed a test email, run th
 
 # Local IMAP server + simulator account
 
-Background and plans: `notes/imap-integration-tests.md`. The whole flow below was run end to end on 2026-11-09 (iOS 27.0,
-GreenMail 2.1.15) and ends with `scripts/register.py` exiting 0.
+The whole flow below was run end to end on 2026-11-09 (iOS 27.0, GreenMail 2.1.15) and ends with `scripts/register.py` exiting 0.
 
 ## Blockers to check first
 
