@@ -95,6 +95,46 @@ struct EmailTests {
             ])
         #expect(fastmail.id == "StqU8lS8UWc7")
     }
+
+    //Expect: Record the mailbox name the email was fetched from.
+    //Case: When an email is created from an IMAP message with a mailbox name.
+    @Test func imapMessageInit_recordsMailboxName_whenMailboxNameIsGiven() {
+        // Arrange
+        let input = "Archive/2026"
+        let expected = "Archive/2026"
+
+        // Act
+        let actual = Email(IMAP.Message.aol, mailboxName: input).mailboxName
+
+        // Assert
+        #expect(actual == expected)
+    }
+
+    //Expect: Leave the mailbox name empty.
+    //Case: When an email is created from an IMAP message without a mailbox name.
+    @Test func imapMessageInit_leavesMailboxNameNil_whenMailboxNameIsNotGiven() {
+        // Arrange
+        let input = IMAP.Message.aol
+
+        // Act
+        let actual = Email(input).mailboxName
+
+        // Assert
+        #expect(actual == nil)
+    }
+
+    //Expect: Leave the mailbox name empty.
+    //Case: When an email is created from a JMAP email.
+    @Test func jmapEmailInit_leavesMailboxNameNil_whenCreatedFromJMAPEmail() {
+        // Arrange
+        let input = JMAP.Email.fastmail
+
+        // Act
+        let actual = Email(input).mailboxName
+
+        // Assert
+        #expect(actual == nil)
+    }
 }
 
 private extension IMAP.Message {

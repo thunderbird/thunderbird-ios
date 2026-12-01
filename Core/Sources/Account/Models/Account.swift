@@ -316,6 +316,8 @@ extension Account {
 extension Account {
     /// Fetches emails in the specified mailbox.
     ///
+    /// Each returned email records the mailbox's name in `mailboxName`.
+    ///
     /// - Parameter mailbox: The mailbox to fetch emails from. Defaults to the INBOX.
     /// - Throws: An error if fetching fails or protocol is not supported.
     /// - Returns: An array of `Email` objects in the mailbox.
@@ -325,7 +327,7 @@ extension Account {
             let client: IMAPClient = try await imapClient
             try await client.select(mailbox: IMAP.Mailbox.Name(mailbox.name))
             let messages: MessageSet = try await client.fetch()
-            return messages.keys.sorted().reversed().map { Email(messages[$0]!) }
+            return messages.keys.sorted().reversed().map { Email(messages[$0]!, mailboxName: mailbox.name) }
         case .jmap:
             throw AccountError.emailAddressNotSupported
         }
