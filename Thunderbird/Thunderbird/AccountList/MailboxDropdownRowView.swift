@@ -15,9 +15,11 @@ private let iconShapes = FolderIconShapes()
 /// row. The unread count is the folder's `aggregatedUnreadCount()`, which includes its subfolders. A group shows it only
 /// while collapsed and when that total is above zero; a plain row shows it when the folder has unread messages.
 ///
-/// - Important: Tapping a leaf row does nothing yet; loading the folder's email list is a `TODO`. The icon is chosen
-///   from the folder's name by `FolderKind.init(folderName:)`. A folder with a `nil` `name` shows an empty name and the generic
-///   icon, and a `nil` `unreadEmails` counts as zero.
+/// Tapping a row passes the folder's mailbox to `select`; in a group, the label selects and the chevron expands. A
+/// placeholder folder, which has no mailbox on the server, can't be selected.
+///
+/// - Important: The icon is chosen from the folder's name by `FolderKind.init(folderName:)`. A folder with a `nil`
+///   `name` shows an empty name and the generic icon, and a `nil` `unreadEmails` counts as zero.
 struct MailboxDropdownRowView: View {
     @State private var isExpanded: Bool = false
 
@@ -27,41 +29,60 @@ struct MailboxDropdownRowView: View {
     /// Whether to draw the folder's icon in the accent color. Nothing sets it; it's a placeholder for new-mail state.
     var tempHasNew: Bool = false
 
+    /// Called with the mailbox of the folder whose row is tapped, this one or a nested one.
+    var select: (Mailbox) -> Void
+
     var body: some View {
         if folder.subfolders.count > 0 {
             DisclosureGroup(isExpanded: $isExpanded) {
                 ForEach(folder.subfolders) { subfolder in
-                    MailboxDropdownRowView(folder: subfolder)
+                    MailboxDropdownRowView(folder: subfolder, select: select)
                 }
             } label: {
-                HStack {
-                    (iconSwitcher(folderName: folder.name ?? "", tinted: tempHasNew)).frame(width: 24, height: 24)
-                    Text(folder.name ?? "")
-                        .foregroundStyle(.black)
-                    Spacer()
-                    if (!isExpanded && folder.aggregatedUnreadCount() > 0) {
-                        UnreadCounter(unreadCount: folder.aggregatedUnreadCount(), hasNew: false)
+                selectButton {
+                    HStack {
+                        (iconSwitcher(folderName: folder.name ?? "", tinted: tempHasNew)).frame(width: 24, height: 24)
+                        Text(folder.name ?? "")
+                            .foregroundStyle(.black)
+                        Spacer()
+                        if (!isExpanded && folder.aggregatedUnreadCount() > 0) {
+                            UnreadCounter(unreadCount: folder.aggregatedUnreadCount(), hasNew: false)
+                        }
                     }
                 }
             }.font(.subheadline)
                 .padding(.leading)
         } else {
-            HStack {
-                (iconSwitcher(folderName: folder.name ?? "", tinted: tempHasNew)).frame(width: 24, height: 24)
-                Text(folder.name ?? "")
-                    .foregroundStyle(.black)
-                Spacer()
-                if (folder.unreadEmails ?? 0) > 0 {
-                    UnreadCounter(unreadCount: folder.aggregatedUnreadCount(), hasNew: false)
+            selectButton {
+                HStack {
+                    (iconSwitcher(folderName: folder.name ?? "", tinted: tempHasNew)).frame(width: 24, height: 24)
+                    Text(folder.name ?? "")
+                        .foregroundStyle(.black)
+                    Spacer()
+                    if (folder.unreadEmails ?? 0) > 0 {
+                        UnreadCounter(unreadCount: folder.aggregatedUnreadCount(), hasNew: false)
+                    }
                 }
-            }
-            .onTapGesture {
-                //TODO: Load relevant email list
             }
             .padding(.leading)
             .font(.subheadline)
         }
 
+    }
+
+    // The label as a button that selects the folder's mailbox, or as it is for a placeholder folder
+    @ViewBuilder private func selectButton(@ViewBuilder label: () -> some View) -> some View {
+        if let mailbox: Mailbox = folder.mailbox {
+            Button {
+                select(mailbox)
+            } label: {
+                label()
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        } else {
+            label()
+        }
     }
 }
 
@@ -102,7 +123,7 @@ struct MailboxDropdownRowView: View {
             )
         ]
     )
-    MailboxDropdownRowView(folder: parentFolder)
+    MailboxDropdownRowView(folder: parentFolder) { _ in }
 }
 
 /// Return the icon to show beside a folder, chosen by the folder's name.

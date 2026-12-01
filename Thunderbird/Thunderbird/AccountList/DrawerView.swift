@@ -10,10 +10,13 @@ import SwiftUI
 /// While `showDrawer` is `true`, the drawer slides in from the leading edge over a dimmed backdrop, and the navigation
 /// bar is hidden. Tapping the backdrop sets `showDrawer` back to `false`. `EmailListView` presents it.
 ///
-/// - Parameter showDrawer: Whether the drawer is visible. The view sets it to `false` when the backdrop is tapped.
+/// - Parameters:
+///   - showDrawer: Whether the drawer is visible. The view sets it to `false` when the backdrop or a folder is tapped.
+///   - selection: The mailbox the email list shows. Tapping a folder sets it to that folder's account and mailbox.
 struct DrawerView: View {
     @Environment(AccountManager.self) private var accountManager: AccountManager
     @Binding var showDrawer: Bool
+    @Binding var selection: MailboxSelection?
 
     // MARK: View
     var body: some View {
@@ -32,7 +35,7 @@ struct DrawerView: View {
                 HStack {
                     VStack(alignment: .leading) {
                         ScrollView {
-                            DrawerContent(showDrawer: $showDrawer)
+                            DrawerContent(showDrawer: $showDrawer, selection: $selection)
                         }.toolbar {
                             ToolbarItem(id: "settings", placement: .bottom) {
                                 NavigationLink(destination: GeneralSettingsView()) {
@@ -61,8 +64,9 @@ struct DrawerView: View {
     @Previewable @State var accountManager: AccountManager = AccountManager()
     @Previewable @State var mailboxManager: UnifiedMailboxManager = UnifiedMailboxManager()
     @Previewable @State var showDrawer: Bool = true
+    @Previewable @State var selection: MailboxSelection?
 
-    DrawerView(showDrawer: $showDrawer)
+    DrawerView(showDrawer: $showDrawer, selection: $selection)
         .environment(accountManager)
         .environment(mailboxManager)
 }
@@ -74,20 +78,26 @@ struct DrawerView: View {
 /// mailboxes are fetched again. A failed fetch is shown in the app's error alert, and the account keeps the folders
 /// from its last successful fetch.
 ///
-/// - Parameter showDrawer: Whether the drawer is visible. The view doesn't read or change it.
+/// - Parameters:
+///   - showDrawer: Whether the drawer is visible. The view sets it to `false` when a folder is tapped.
+///   - selection: The mailbox the email list shows. Tapping a folder sets it to that folder's account and mailbox.
 /// - Important: Folders are fetched when the drawer opens, not at launch. The inbox load and the folder `LIST` share
 ///   one IMAP connection that doesn't serialise commands, so starting both at launch would make them overlap (#499).
 struct DrawerContent: View {
     @Environment(AccountManager.self) private var accountManager: AccountManager
     @Environment(UnifiedMailboxManager.self) private var unifiedMailboxManager: UnifiedMailboxManager
     @Binding var showDrawer: Bool
+    @Binding var selection: MailboxSelection?
 
     var body: some View {
         VStack(alignment: .leading) {
             ForEach(unifiedMailboxManager.mailboxManagers, id: \.account.id) { manager in
-                AccountFolderDisclosureView()
-                    .environment(manager.folderManager)
-                    .error(error(of: manager))
+                AccountFolderDisclosureView { mailbox in
+                    selection = MailboxSelection(accountID: manager.account.id, mailbox: mailbox)
+                    showDrawer = false
+                }
+                .environment(manager.folderManager)
+                .error(error(of: manager))
             }
         }
         .task {
