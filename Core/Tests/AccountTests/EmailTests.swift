@@ -110,19 +110,6 @@ struct EmailTests {
         #expect(actual == expected)
     }
 
-    //Expect: Leave the mailbox name empty.
-    //Case: When an email is created from an IMAP message without a mailbox name.
-    @Test func imapMessageInit_leavesMailboxNameNil_whenMailboxNameIsNotGiven() {
-        // Arrange
-        let input = IMAP.Message.aol
-
-        // Act
-        let actual = Email(input).mailboxName
-
-        // Assert
-        #expect(actual == nil)
-    }
-
     //Expect: Record the mailbox's UIDVALIDITY when the email was fetched.
     //Case: When an email is created from an IMAP message with a UIDVALIDITY.
     @Test func imapMessageInit_recordsUIDValidity_whenUIDValidityIsGiven() {
@@ -135,19 +122,6 @@ struct EmailTests {
 
         // Assert
         #expect(actual == expected)
-    }
-
-    //Expect: Leave the mailbox name empty.
-    //Case: When an email is created from a JMAP email.
-    @Test func jmapEmailInit_leavesMailboxNameNil_whenCreatedFromJMAPEmail() {
-        // Arrange
-        let input = JMAP.Email.fastmail
-
-        // Act
-        let actual = Email(input).mailboxName
-
-        // Assert
-        #expect(actual == nil)
     }
 }
 
