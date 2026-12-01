@@ -5,6 +5,9 @@
 import Foundation
 
 /// Manages mailboxes and mailbox operations for a given Account.
+///
+/// The manager holds state for views and runs on the main actor; the network calls themselves are `Account` methods.
+@MainActor
 @Observable
 public final class MailboxManager {
     /// The Account whose mailboxes are managed.
@@ -46,17 +49,7 @@ public final class MailboxManager {
     /// - Returns: An array of emails returned by the service, or an empty array if there is an error.
     public func emails(in mailbox: Mailbox) async -> [Email] {
         do {
-            switch account.emailProtocol {
-            case .imap:
-                let client: IMAPClient = try await account.imapClient
-                try await client.select(mailbox: IMAP.Mailbox.Name(mailbox.name))
-                let messages: MessageSet = try await client.fetch()
-                return messages.keys.sorted().reversed().map { Email(messages[$0]!) }
-            case .jmap:
-                let client: JMAPClient = try await account.jmapClient
-                let emails: [JMAP.Email] = try await client.emails(in: JMAP.Mailbox(name: mailbox.name, id: mailbox.id))
-                return emails.map { Email($0) }
-            }
+            return try await account.emails(inMailbox: mailbox)
         } catch {
             self.error = AccountError(error)
             return []
@@ -68,15 +61,7 @@ public final class MailboxManager {
     /// - Parameter name: The name of the mailbox to create.
     public func createMailbox(_ name: String) async {
         do {
-            switch account.emailProtocol {
-            case .imap:
-                let client: IMAPClient = try await account.imapClient
-                try await client.create(mailbox: IMAP.Mailbox.Name(name))
-                mailboxes.append(Mailbox(name))
-            case .jmap:
-                let client: JMAPClient = try await account.jmapClient
-                try await client.create(mailbox: JMAP.Mailbox(name: name))
-            }
+            try await account.createMailbox(name)
             await refreshMailboxes()
         } catch {
             self.error = AccountError(error)
@@ -90,14 +75,7 @@ public final class MailboxManager {
     ///   - name: The new name of the mailbox.
     public func rename(_ mailbox: Mailbox, to name: String) async {
         do {
-            switch account.emailProtocol {
-            case .imap:
-                let client: IMAPClient = try await account.imapClient
-                try await client.rename(mailbox: IMAP.Mailbox.Name(mailbox.name), to: IMAP.Mailbox.Name(name))
-            case .jmap:
-                let client: JMAPClient = try await account.jmapClient
-                try await client.update(mailbox: JMAP.Mailbox(name: name, isSubscribed: mailbox.isSubscribed, id: mailbox.id))
-            }
+            try await account.rename(mailbox, to: name)
             await refreshMailboxes()
         } catch {
             self.error = AccountError(error)
@@ -109,14 +87,7 @@ public final class MailboxManager {
     /// - Parameter mailbox: The `Mailbox` to delete.
     public func delete(_ mailbox: Mailbox) async {
         do {
-            switch account.emailProtocol {
-            case .imap:
-                let client: IMAPClient = try await account.imapClient
-                try await client.delete(mailbox: IMAP.Mailbox.Name(mailbox.name))
-            case .jmap:
-                let client: JMAPClient = try await account.jmapClient
-                try await client.destroy(mailbox: JMAP.Mailbox(name: mailbox.name, id: mailbox.id))
-            }
+            try await account.delete(mailbox)
             await refreshMailboxes()
         } catch {
             self.error = AccountError(error)
@@ -128,14 +99,7 @@ public final class MailboxManager {
     /// - Parameter mailbox: The `Mailbox` to subscribe to.
     public func subscribe(_ mailbox: Mailbox) async {
         do {
-            switch account.emailProtocol {
-            case .imap:
-                let client: IMAPClient = try await account.imapClient
-                try await client.subscribe(mailbox: IMAP.Mailbox.Name(mailbox.name))
-            case .jmap:
-                let client: JMAPClient = try await account.jmapClient
-                try await client.update(mailbox: JMAP.Mailbox(name: mailbox.name, isSubscribed: true, id: mailbox.id))
-            }
+            try await account.setSubscribed(mailbox, true)
             await refreshMailboxes()
         } catch {
             self.error = AccountError(error)
@@ -147,34 +111,21 @@ public final class MailboxManager {
     /// - Parameter mailbox: The `Mailbox` to unsubscribe from.
     public func unsubscribe(_ mailbox: Mailbox) async {
         do {
-            switch account.emailProtocol {
-            case .imap:
-                let client: IMAPClient = try await account.imapClient
-                try await client.unsubscribe(mailbox: IMAP.Mailbox.Name(mailbox.name))
-            case .jmap:
-                let client: JMAPClient = try await account.jmapClient
-                try await client.update(mailbox: JMAP.Mailbox(name: mailbox.name, isSubscribed: false, id: mailbox.id))
-            }
+            try await account.setSubscribed(mailbox, false)
             await refreshMailboxes()
         } catch {
             self.error = AccountError(error)
         }
     }
 
-    /// Refresh the list of mailboxes from the server.
+    /// Refresh the list of mailboxes from the server, then rebuild the folder tree.
+    ///
+    /// Clears `error` first. On failure the mailboxes and folders from the last successful refresh are kept, and the
+    /// error is put in `error`.
     public func refreshMailboxes() async {
+        error = nil
         do {
-            switch account.emailProtocol {
-            case .imap:
-                let client: IMAPClient = try await account.imapClient
-                let mailboxes: [(IMAP.Mailbox, IMAP.Mailbox.Status?)] = try await client.list()
-                self.mailboxes = mailboxes.map { Mailbox($0, id: self.mailbox($0.0.path.name.description)?.id) }  // Transfer UUIDs from previous list
-            case .jmap:
-                let client: JMAPClient = try await account.jmapClient
-                let mailboxes: [JMAP.Mailbox] = try await client.mailboxes()
-                self.mailboxes = mailboxes.map { Mailbox($0) }
-            }
-
+            mailboxes = try await account.mailboxes(previous: mailboxes)
             await folderManager.refreshFolders(mailboxes: mailboxes)
         } catch {
             self.error = AccountError(error)

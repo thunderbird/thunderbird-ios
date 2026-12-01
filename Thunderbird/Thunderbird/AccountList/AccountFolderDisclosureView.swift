@@ -13,13 +13,11 @@ import SwiftUI
 ///
 /// The account comes from the `FolderManager` in the environment, so callers must inject one for the account to show.
 ///
-/// - Important: The collapsed unread count is computed once, when the view first appears, by adding up `unreadEmails`
-///   for the account's top-level folders. It doesn't include subfolders or refresh afterward. A folder with a `nil`
-///   `unreadEmails` counts as zero.
+/// The collapsed unread count is the folder manager's `unreadCount`: every folder's unread emails, subfolders
+/// included. A folder with a `nil` `unreadEmails` counts as zero.
 struct AccountFolderDisclosureView: View {
     @Environment(FolderManager.self) private var folderManager: FolderManager
     @State private var isExpanded: Bool = false
-    @State private var unreadCount: Int = 0
 
     var body: some View {
         DisclosureGroup(isExpanded: $isExpanded) {
@@ -45,15 +43,11 @@ struct AccountFolderDisclosureView: View {
                 }.padding(.horizontal)
                     .foregroundStyle(.black)
                 Spacer()
-                if (!isExpanded && unreadCount > 0) {
-                    UnreadCounter(unreadCount: unreadCount, hasNew: false)
+                if (!isExpanded && folderManager.unreadCount > 0) {
+                    UnreadCounter(unreadCount: folderManager.unreadCount, hasNew: false)
                 }
             }.padding(.vertical, 10)
                 .safeAreaPadding(.horizontal)
-        }.task {
-            for folder in folderManager.folders {
-                unreadCount += folder.unreadEmails ?? 0
-            }
         }.padding(.horizontal, 10)
             .background {
                 RoundedRectangle(cornerRadius: 24)

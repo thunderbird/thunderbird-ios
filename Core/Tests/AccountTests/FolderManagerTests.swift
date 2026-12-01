@@ -9,6 +9,7 @@ import Testing
 // `GetDisplayTreeFolder` builds the drawer's tree by the same rules; the cases were written for this type, not copied.
 //
 // Trees are compared as outlines: one line per folder, indented two spaces per level, with `*` after a placeholder.
+@MainActor
 struct FolderManagerTests {
 
     // MARK: Nesting
@@ -244,6 +245,26 @@ struct FolderManagerTests {
 
         // Act
         let actual = FolderManager.tree(from: input)[0].aggregatedUnreadCount()
+
+        // Assert
+        #expect(actual == expected)
+    }
+
+    //Expect: Add up the unread counts of every folder in the account, subfolders included.
+    //Case: When the account has several top-level folders, some with subfolders.
+    @Test func unreadCount_sumsEveryFolder_whenFoldersAreNested() async {
+        // Arrange
+        let manager: FolderManager = FolderManager(account: Account("alice@example.com"))
+        await manager.refreshFolders(mailboxes: [
+            Mailbox("INBOX", unreadEmails: 4),
+            Mailbox("Work", unreadEmails: 1),
+            Mailbox("Work/Q1", unreadEmails: 2),
+            Mailbox("Sent")
+        ])
+        let expected = 7
+
+        // Act
+        let actual = manager.unreadCount
 
         // Assert
         #expect(actual == expected)

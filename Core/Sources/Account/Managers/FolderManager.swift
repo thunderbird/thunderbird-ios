@@ -5,6 +5,7 @@
 import Foundation
 
 /// Manages and organizes folders for a given Account.
+@MainActor
 @Observable
 public final class FolderManager {
     /// The Account for which folders are managed.
@@ -21,6 +22,11 @@ public final class FolderManager {
     /// - Parameter account: The `Account` to initialize the manger with.
     public init(account: Account) {
         self.account = account
+    }
+
+    /// Unread emails across all of the account's folders and their subfolders.
+    public var unreadCount: Int {
+        folders.reduce(0) { $0 + $1.aggregatedUnreadCount() }
     }
 
     /// Finds a folder by its unique identifier.
