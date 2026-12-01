@@ -8,6 +8,7 @@ import NIO
 import NIOIMAP
 import NIOSSL
 import OSLog
+import Synchronization
 
 /// Configure `IMAPClient` with a single ``Server``.
 public class IMAPClient {
@@ -248,8 +249,18 @@ public class IMAPClient {
         self.logger = logger
     }
 
-    // Run IMAP command through NIO `IMAPClientHandler` in channel and handle results
+    // Run IMAP command through NIO `IMAPClientHandler` in channel and handle results. Commands run one at a time, in
+    // call order: each waits for the previous command to succeed, fail or time out before its handler is added, so no
+    // two handlers see each other's untagged responses. The timeout starts once the command's turn comes. Idle doesn't
+    // go through here and isn't queued.
     private func execute<T: IMAPCommand>(command: T) async throws -> T.Result {
+        let turn: EventLoopPromise<Void> = group.next().makePromise(of: Void.self)
+        let previous: EventLoopFuture<Void>? = previousCommand.withLock { previous in
+            defer { previous = turn.futureResult }
+            return previous
+        }
+        defer { turn.succeed() }  // Runs last, after the handler is removed; frees the next command
+        try? await previous?.get()  // Never fails
         let logger: Logger? = logger  // Copy logger instead of capturing
         logger?.debug("Executing \(command)…")
         guard let channel, channel.isActive else {
@@ -361,6 +372,8 @@ public class IMAPClient {
         logger?.info("Capabilities: \(self.capabilities)")
     }
 
+    // Completes when the most recently queued command finishes; see `execute(command:)`
+    private let previousCommand: Mutex<EventLoopFuture<Void>?> = Mutex(nil)
     private var idleHandler: IdleHandler?
     private var channel: Channel?
     private var count: Int = 0
