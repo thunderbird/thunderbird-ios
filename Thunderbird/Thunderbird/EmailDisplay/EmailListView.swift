@@ -73,7 +73,7 @@ struct EmailListView: View {
                     VStack {
                         List(emails, id: \.id, selection: $selections) { email in
                             NavigationLink(destination: {
-                                ReadEmailView(email)
+                                ReadEmailView(email, account: shownAccount)
                             }) {
                                 EmailCellView(email: email)
                             }
