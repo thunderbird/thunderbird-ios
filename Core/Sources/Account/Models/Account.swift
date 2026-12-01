@@ -316,7 +316,8 @@ extension Account {
 extension Account {
     /// Fetches emails in the specified mailbox.
     ///
-    /// Each returned email records the mailbox's name in `mailboxName`.
+    /// Each returned email records the mailbox's name in `mailboxName`, so ``email(_:)`` can select the same mailbox
+    /// later.
     ///
     /// - Parameter mailbox: The mailbox to fetch emails from. Defaults to the INBOX.
     /// - Throws: An error if fetching fails or protocol is not supported.
@@ -335,6 +336,9 @@ extension Account {
 
     /// Fetches a single email by its identifier.
     ///
+    /// UIDs are only unique within a mailbox, so this selects the email's `mailboxName` before fetching. An email
+    /// without one is fetched from whichever mailbox the account's IMAP client last selected.
+    ///
     /// - Parameter email: The email identifier to fetch.
     /// - Throws: An error if fetching fails, UID is not available, or protocol is unsupported.
     /// - Returns: The fetched `Email` object.
@@ -345,8 +349,11 @@ extension Account {
                 throw IMAPError.capabilityNotSupported("UID")
             }
             let client: IMAPClient = try await imapClient
+            if let mailboxName: String = email.mailboxName {
+                try await client.select(mailbox: IMAP.Mailbox.Name(mailboxName))
+            }
             let message: Message = try await client.fetch(uid: uid)
-            return Email(message)
+            return Email(message, mailboxName: email.mailboxName)
         case .jmap:
             throw AccountError.emailAddressNotSupported
         }
