@@ -317,7 +317,7 @@ extension Account {
     /// Fetches emails in the specified mailbox.
     ///
     /// Each returned email records the mailbox's name in `mailboxName`, so ``email(_:)`` can select the same mailbox
-    /// later.
+    /// later. Returns no emails without fetching when the server reports the mailbox is empty.
     ///
     /// - Parameter mailbox: The mailbox to fetch emails from. Defaults to the INBOX.
     /// - Throws: An error if fetching fails or protocol is not supported.
@@ -326,7 +326,10 @@ extension Account {
         switch emailProtocol {
         case .imap:
             let client: IMAPClient = try await imapClient
-            try await client.select(mailbox: IMAP.Mailbox.Name(mailbox.name))
+            let status: IMAP.Mailbox.Status = try await client.select(mailbox: IMAP.Mailbox.Name(mailbox.name))
+            guard status.messageCount != 0 else {
+                return []  // Fetching `1:*` from an empty mailbox is an error on some servers
+            }
             let messages: MessageSet = try await client.fetch()
             return messages.keys.sorted().reversed().map { Email(messages[$0]!, mailboxName: mailbox.name) }
         case .jmap:
