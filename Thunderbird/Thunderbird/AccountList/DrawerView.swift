@@ -81,8 +81,8 @@ struct DrawerView: View {
 /// - Parameters:
 ///   - showDrawer: Whether the drawer is visible. The view sets it to `false` when a folder is tapped.
 ///   - selection: The mailbox the email list shows. Tapping a folder sets it to that folder's account and mailbox.
-/// - Important: Folders are fetched when the drawer opens, not at launch. The inbox load and the folder `LIST` share
-///   one IMAP connection that doesn't serialise commands, so starting both at launch would make them overlap (#499).
+/// - Important: Folders are fetched when the drawer opens, not at launch. The folder `LIST` shares the account's IMAP
+///   connection with the email list's loads, and the connection runs one command at a time, so it waits its turn.
 struct DrawerContent: View {
     @Environment(AccountManager.self) private var accountManager: AccountManager
     @Environment(UnifiedMailboxManager.self) private var unifiedMailboxManager: UnifiedMailboxManager
