@@ -135,8 +135,9 @@ private struct FolderRow: View {
     // MARK: View
     var body: some View {
         HStack(spacing: .padding(.compact)) {
+            // A 19pt symbol draws the design's 20pt glyph, which leaves 14pt between it and the row's leading edge
             Image(FolderKind(folderName: folder.name).icon)
-                .font(.system(size: 24.0))
+                .font(.system(size: 19.0))
                 .foregroundStyle(Color(.textIcon(.base)))
                 .frame(width: 48.0, height: 48.0)
             Text(folder.name)
