@@ -95,6 +95,34 @@ struct EmailTests {
             ])
         #expect(fastmail.id == "StqU8lS8UWc7")
     }
+
+    //Expect: Record the mailbox name the email was fetched from.
+    //Case: When an email is created from an IMAP message with a mailbox name.
+    @Test func imapMessageInit_recordsMailboxName_whenMailboxNameIsGiven() {
+        // Arrange
+        let input = "Archive/2026"
+        let expected = "Archive/2026"
+
+        // Act
+        let actual = Email(IMAP.Message.aol, mailboxName: input).mailboxName
+
+        // Assert
+        #expect(actual == expected)
+    }
+
+    //Expect: Record the mailbox's UIDVALIDITY when the email was fetched.
+    //Case: When an email is created from an IMAP message with a UIDVALIDITY.
+    @Test func imapMessageInit_recordsUIDValidity_whenUIDValidityIsGiven() {
+        // Arrange
+        let input: UIDValidity = 1_700_000_000
+        let expected: UIDValidity = 1_700_000_000
+
+        // Act
+        let actual = Email(IMAP.Message.aol, mailboxName: "INBOX", uidValidity: input).uidValidity
+
+        // Assert
+        #expect(actual == expected)
+    }
 }
 
 private extension IMAP.Message {

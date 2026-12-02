@@ -31,6 +31,8 @@ public struct Email: CustomStringConvertible, Identifiable, Sendable {
     public var labels: Set<GmailLabel>
     public let blobID: String?
     public let uid: UID?
+    public let mailboxName: String?  // IMAP mailbox the email was fetched from; `uid` is only unique within it
+    public let uidValidity: UIDValidity?  // That mailbox's UIDVALIDITY when fetched; `uid` is stale once it changes
     public let id: String  // IMAP message ID
 
     /// Creates a new Email instance with the specified properties.
@@ -52,7 +54,9 @@ public struct Email: CustomStringConvertible, Identifiable, Sendable {
     ///   - flags: The set of flags associated with the email.
     ///   - labels: The set of labels associated with the email.
     ///   - blobid: The id of the blob associated with the email
-    ///   - uid: The id of the user associated with the email.
+    ///   - uid: The email's IMAP UID, which identifies it within its mailbox.
+    ///   - mailboxName: The full name of the IMAP mailbox the email was fetched from, if known.
+    ///   - uidValidity: The mailbox's UIDVALIDITY when the email was fetched, if known.
     ///   - id: The unique identifier for the email. If none is provided, one will be generated.
     ///
     /// - Discussion:
@@ -75,6 +79,8 @@ public struct Email: CustomStringConvertible, Identifiable, Sendable {
         labels: Set<GmailLabel> = [],
         blobID: String? = nil,
         uid: UID? = nil,
+        mailboxName: String? = nil,
+        uidValidity: UIDValidity? = nil,
         id: String? = nil
     ) {
         self.from = from
@@ -94,6 +100,8 @@ public struct Email: CustomStringConvertible, Identifiable, Sendable {
         self.labels = labels
         self.blobID = blobID
         self.uid = uid
+        self.mailboxName = mailboxName
+        self.uidValidity = uidValidity
         self.id = id ?? UUID().uuidString(1)
     }
 
@@ -128,8 +136,11 @@ extension Email {
 extension Email {
     /// Initializes an Email instance from an IMAP message.
     ///
-    /// - Parameter message: The IMAP message to convert.
-    init(_ message: IMAP.Message) {
+    /// - Parameters:
+    ///   - message: The IMAP message to convert.
+    ///   - mailboxName: The full name of the mailbox the message was fetched from, if known.
+    ///   - uidValidity: The mailbox's UIDVALIDITY when the message was fetched, if known.
+    init(_ message: IMAP.Message, mailboxName: String? = nil, uidValidity: UIDValidity? = nil) {
         self.init(
             from: message.envelope.from,
             sender: message.envelope.sender,
@@ -147,6 +158,8 @@ extension Email {
             flags: message.flags,
             labels: message.gmailLabels,
             uid: message.uid,
+            mailboxName: mailboxName,
+            uidValidity: uidValidity,
             id: message.emailID ?? message.gmailID
         )
     }

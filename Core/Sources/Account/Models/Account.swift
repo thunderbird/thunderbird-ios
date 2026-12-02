@@ -316,6 +316,10 @@ extension Account {
 extension Account {
     /// Fetches emails in the specified mailbox.
     ///
+    /// Each returned email records the mailbox's name and UIDVALIDITY, so ``email(_:)`` can open the same mailbox later
+    /// and tell whether its UIDs still mean the same messages. Returns no emails without fetching when the server
+    /// reports the mailbox is empty.
+    ///
     /// - Parameter mailbox: The mailbox to fetch emails from. Defaults to the INBOX.
     /// - Throws: An error if fetching fails or protocol is not supported.
     /// - Returns: An array of `Email` objects in the mailbox.
@@ -323,9 +327,14 @@ extension Account {
         switch emailProtocol {
         case .imap:
             let client: IMAPClient = try await imapClient
-            try await client.select(mailbox: IMAP.Mailbox.Name(mailbox.name))
+            let status: IMAP.Mailbox.Status = try await client.select(mailbox: IMAP.Mailbox.Name(mailbox.name))
+            guard status.messageCount != 0 else {
+                return []  // Fetching `1:*` from an empty mailbox is an error on some servers
+            }
             let messages: MessageSet = try await client.fetch()
-            return messages.keys.sorted().reversed().map { Email(messages[$0]!) }
+            return messages.keys.sorted().reversed().map {
+                Email(messages[$0]!, mailboxName: mailbox.name, uidValidity: status.uidValidity)
+            }
         case .jmap:
             throw AccountError.emailAddressNotSupported
         }
@@ -333,8 +342,17 @@ extension Account {
 
     /// Fetches a single email by its identifier.
     ///
+    /// UIDs are only unique within a mailbox, so this opens the email's `mailboxName` before fetching. An email
+    /// without one is fetched from whichever mailbox the account's IMAP client last selected.
+    ///
+    /// The mailbox is opened read-only (`EXAMINE`), since reading needs no write access. If its UIDVALIDITY no longer
+    /// matches the email's, the email's UID may now name another message, so this throws instead of fetching (see
+    /// `UIDValidity`). thunderbird-android also downloads a message read-only, and drops a folder's stored messages
+    /// when its UIDVALIDITY changes.
+    ///
     /// - Parameter email: The email identifier to fetch.
-    /// - Throws: An error if fetching fails, UID is not available, or protocol is unsupported.
+    /// - Throws: An error if fetching fails, UID is not available, the mailbox's UIDVALIDITY changed, or protocol is
+    ///   unsupported.
     /// - Returns: The fetched `Email` object.
     public func email(_ email: Email) async throws -> Email {
         switch emailProtocol {
@@ -343,8 +361,14 @@ extension Account {
                 throw IMAPError.capabilityNotSupported("UID")
             }
             let client: IMAPClient = try await imapClient
+            if let mailboxName: String = email.mailboxName {
+                let status: IMAP.Mailbox.Status = try await client.examine(mailbox: IMAP.Mailbox.Name(mailboxName))
+                if let expected: UIDValidity = email.uidValidity, let actual: UIDValidity = status.uidValidity, actual != expected {
+                    throw IMAPError.unexpectedResponse("UIDVALIDITY of \(mailboxName) changed")
+                }
+            }
             let message: Message = try await client.fetch(uid: uid)
-            return Email(message)
+            return Email(message, mailboxName: email.mailboxName, uidValidity: email.uidValidity)
         case .jmap:
             throw AccountError.emailAddressNotSupported
         }
