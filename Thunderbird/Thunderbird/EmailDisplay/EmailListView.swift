@@ -32,9 +32,13 @@ struct EmailListView: View {
     // Shown until a mailbox is chosen; made once so its `id` doesn't change and restart the load
     private static let inbox: Mailbox = Mailbox("INBOX", role: .inbox)
 
-    // The chosen mailbox, or the first account's INBOX; `nil` when there are no accounts
+    // The chosen mailbox, or the first account's INBOX if none is chosen or the chosen one's account was removed; `nil`
+    // when there are no accounts
     private var shownMailbox: MailboxSelection? {
-        selection ?? accountManager.allAccounts.first.map { MailboxSelection(accountID: $0.id, mailbox: Self.inbox) }
+        if let selection, accountManager.account(for: selection.accountID) != nil {
+            return selection
+        }
+        return accountManager.allAccounts.first.map { MailboxSelection(accountID: $0.id, mailbox: Self.inbox) }
     }
 
     // The account that the shown mailbox belongs to
