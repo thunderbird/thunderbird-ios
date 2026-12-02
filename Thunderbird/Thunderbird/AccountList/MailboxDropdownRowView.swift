@@ -39,49 +39,42 @@ struct MailboxDropdownRowView: View {
                     MailboxDropdownRowView(folder: subfolder, select: select)
                 }
             } label: {
-                selectButton {
-                    HStack {
-                        (iconSwitcher(folderName: folder.name ?? "", tinted: tempHasNew)).frame(width: 24, height: 24)
-                        Text(folder.name ?? "")
-                            .foregroundStyle(.black)
-                        Spacer()
-                        if (!isExpanded && folder.aggregatedUnreadCount() > 0) {
-                            UnreadCounter(unreadCount: folder.aggregatedUnreadCount(), hasNew: false)
-                        }
-                    }
-                }
+                label
             }.font(.subheadline)
                 .padding(.leading)
         } else {
-            selectButton {
-                HStack {
-                    (iconSwitcher(folderName: folder.name ?? "", tinted: tempHasNew)).frame(width: 24, height: 24)
-                    Text(folder.name ?? "")
-                        .foregroundStyle(.black)
-                    Spacer()
-                    if (folder.unreadEmails ?? 0) > 0 {
-                        UnreadCounter(unreadCount: folder.aggregatedUnreadCount(), hasNew: false)
-                    }
-                }
-            }
-            .padding(.leading)
-            .font(.subheadline)
+            label
+                .padding(.leading)
+                .font(.subheadline)
         }
 
     }
 
-    // The label as a button that selects the folder's mailbox, or as it is for a placeholder folder
-    @ViewBuilder private func selectButton(@ViewBuilder label: () -> some View) -> some View {
+    // Whether the unread count shows: a group only while collapsed, a plain row whenever it has unread messages
+    private var showsUnread: Bool {
+        folder.subfolders.isEmpty ? (folder.unreadEmails ?? 0) > 0 : !isExpanded && folder.aggregatedUnreadCount() > 0
+    }
+
+    // The folder's icon, name and unread count: a button that selects its mailbox, or plain for a placeholder folder
+    @ViewBuilder private var label: some View {
+        let row = HStack {
+            (iconSwitcher(folderName: folder.name ?? "", tinted: tempHasNew)).frame(width: 24, height: 24)
+            Text(folder.name ?? "")
+                .foregroundStyle(.black)
+            Spacer()
+            if showsUnread {
+                UnreadCounter(unreadCount: folder.aggregatedUnreadCount(), hasNew: false)
+            }
+        }
         if let mailbox: Mailbox = folder.mailbox {
             Button {
                 select(mailbox)
             } label: {
-                label()
-                    .contentShape(.rect)
+                row.contentShape(.rect)
             }
             .buttonStyle(.plain)
         } else {
-            label()
+            row
         }
     }
 }
