@@ -13,7 +13,8 @@ import SwiftUI
 ///   - unreadCount: Unread messages in the folder; the badge is hidden when it is zero.
 ///   - depth: How many levels the folder is nested below the account's top-level folders.
 ///   - isExpandable: Whether the folder has subfolders, which adds a disclosure chevron to the row.
-///   - isExpanded: Whether an expandable folder's subfolders are showing; sets the chevron's direction.
+///   - isExpanded: Whether an expandable folder's subfolders are showing. The chevron points down when they are and
+///     right when they aren't, and a collapsed folder's badge is outlined.
 struct DrawerFolder: Identifiable {
     let id: String
     let name: String
@@ -33,6 +34,7 @@ struct DrawerFolder: Identifiable {
 ///   - displayName: The account's display name, shown first and used for the avatar's initials.
 ///   - email: The account's email address, shown under the display name.
 ///   - avatarColor: The color of the avatar's initials, outline, and tint.
+///   - unreadCount: Unread messages across the account, shown as an outlined badge while the account is collapsed.
 ///   - folders: The folders to list, top to bottom, with subfolders already flattened in and `depth` set.
 ///   - selection: The `id` of the selected folder.
 ///   - onSettings: Called when Settings is tapped.
@@ -40,6 +42,7 @@ struct AccountDrawerView: View {
     var displayName: String
     var email: String
     var avatarColor: Color = Color(.primary(.default))
+    var unreadCount: Int = 0
     var folders: [DrawerFolder]
     var selection: String?
     var onSettings: () -> Void = {}
@@ -71,7 +74,7 @@ struct AccountDrawerView: View {
                 Text("settings_header")
                     .font(.system(size: 17.0, weight: .medium))
                     .foregroundStyle(Color(.textIcon(.secondary)))
-                    .padding(.horizontal, density: .relaxed)
+                    .padding(.horizontal, 12.0)
                     .frame(height: 48.0)
                     .background(Color(.surface(.raised)), in: Capsule())
                     .shadow(.level2)
@@ -103,10 +106,16 @@ struct AccountDrawerView: View {
                 }
                 .foregroundStyle(Color(.textIcon(.base)))
                 Spacer(minLength: 0.0)
-                Image(isExpanded ? Icon.chevronUp : Icon.chevronDown)
-                    .font(.system(size: 20.0))
-                    .foregroundStyle(Color(.textIcon(.base)))
-                    .frame(width: 44.0, height: 44.0)
+                HStack(spacing: 0.0) {
+                    // Once the account is open, its folders show their own counts
+                    if !isExpanded && unreadCount > 0 {
+                        UnreadBadge(count: unreadCount, isOutlined: true, minHeight: 19.0)
+                    }
+                    Image(isExpanded ? Icon.chevronDown : Icon.chevronRight)
+                        .font(.system(size: 20.0))
+                        .foregroundStyle(Color(.textIcon(.base)))
+                        .frame(width: 44.0, height: 44.0)
+                }
             }
             .padding(.leading, 4.0)
             .frame(height: 48.0)
@@ -138,12 +147,13 @@ private struct FolderRow: View {
             Spacer(minLength: 0.0)
             HStack(spacing: 0.0) {
                 if folder.unreadCount > 0 {
-                    UnreadBadge(count: folder.unreadCount)
+                    // A closed folder with subfolders is showing their count, not only its own
+                    UnreadBadge(count: folder.unreadCount, isOutlined: folder.isExpandable && !folder.isExpanded)
                 }
                 // Every row keeps the chevron's 44pt slot, so badges line up whether or not the folder expands.
                 ZStack {
                     if folder.isExpandable {
-                        Image(folder.isExpanded ? Icon.chevronUp : Icon.chevronDown)
+                        Image(folder.isExpanded ? Icon.chevronDown : Icon.chevronRight)
                             .font(.system(size: 20.0))
                             .foregroundStyle(Color(.textIcon(.base)))
                     }
@@ -168,18 +178,29 @@ private struct FolderRow: View {
     }
 }
 
-/// The unread-count pill: Bolt primary fill, white bold 11pt count, at least 20pt wide and 17pt tall.
+/// The unread-count pill: a bold 11pt count, at least 20pt wide and `minHeight` tall.
+///
+/// Filled with Bolt primary and a white count by default. Outlined, it has no fill and a brand-colored border and
+/// count, which marks a count that belongs to folders the row is hiding.
 private struct UnreadBadge: View {
     var count: Int
+    var isOutlined: Bool = false
+    var minHeight: CGFloat = 17.0
 
     // MARK: View
     var body: some View {
         Text("\(count)")
             .font(.system(size: 11.0, weight: .bold))
-            .foregroundStyle(Color(.surface(.raised)))
+            .foregroundStyle(Color(isOutlined ? .textIcon(.brand) : .surface(.raised)))
             .padding(.horizontal, 6.0)
-            .frame(minWidth: 20.0, minHeight: 17.0)
-            .background(Color(.primary(.default)), in: Capsule())
+            .frame(minWidth: 20.0, minHeight: minHeight)
+            .background {
+                if isOutlined {
+                    Capsule().strokeBorder(Color(.textIcon(.brand)), lineWidth: 1.0)
+                } else {
+                    Capsule().fill(Color(.primary(.default)))
+                }
+            }
     }
 }
 
@@ -192,13 +213,15 @@ private let previewFolders: [DrawerFolder] = [
     DrawerFolder(id: "spam", name: "Spam"),
     DrawerFolder(id: "example", name: "Example folder", isExpandable: true, isExpanded: true),
     DrawerFolder(id: "sub1", name: "Example sub-folder", depth: 1, isExpandable: true, isExpanded: true),
-    DrawerFolder(id: "sub2", name: "Example sub-folder", unreadCount: 12, depth: 2)
+    DrawerFolder(id: "sub2", name: "Example sub-folder", unreadCount: 12, depth: 2),
+    DrawerFolder(id: "closed", name: "Closed folder", unreadCount: 4, isExpandable: true)
 ]
 
 #Preview("Account Drawer - Inbox active") {
     AccountDrawerView(
         displayName: "Roc Thunderbird",
         email: "roc@thunderbird.net",
+        unreadCount: 20,
         folders: previewFolders,
         selection: "inbox"
     )
@@ -208,6 +231,7 @@ private let previewFolders: [DrawerFolder] = [
     AccountDrawerView(
         displayName: "Roc Thunderbird",
         email: "roc@thunderbird.net",
+        unreadCount: 20,
         folders: previewFolders,
         selection: "inbox"
     )
