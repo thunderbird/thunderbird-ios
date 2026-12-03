@@ -15,9 +15,12 @@ private let iconShapes = FolderIconShapes()
 /// row. The unread count is the folder's `aggregatedUnreadCount()`, which includes its subfolders. A group shows it only
 /// while collapsed and when that total is above zero; a plain row shows it when the folder has unread messages.
 ///
-/// - Important: Tapping a leaf row does nothing yet; loading the folder's email list is a `TODO`. The icon is chosen
-///   from the folder's name by `FolderKind.init(folderName:)`. A folder with a `nil` `name` shows an empty name and the generic
-///   icon, and a `nil` `unreadEmails` counts as zero.
+/// Tapping a plain row passes the folder's mailbox to `select`. In a group, tapping the icon or name selects, and
+/// tapping the rest of the row, chevron included, expands it. A placeholder folder, which has no mailbox on the
+/// server, can't be selected.
+///
+/// - Important: The icon is chosen from the folder's name by `FolderKind.init(folderName:)`. A folder with a `nil`
+///   `name` shows an empty name and the generic icon, and a `nil` `unreadEmails` counts as zero.
 struct MailboxDropdownRowView: View {
     @State private var isExpanded: Bool = false
 
@@ -27,41 +30,62 @@ struct MailboxDropdownRowView: View {
     /// Whether to draw the folder's icon in the accent color. Nothing sets it; it's a placeholder for new-mail state.
     var tempHasNew: Bool = false
 
+    /// Called with the mailbox of the folder whose row is tapped, this one or a nested one.
+    var select: (Mailbox) -> Void
+
     var body: some View {
         if folder.subfolders.count > 0 {
             DisclosureGroup(isExpanded: $isExpanded) {
                 ForEach(folder.subfolders) { subfolder in
-                    MailboxDropdownRowView(folder: subfolder)
+                    MailboxDropdownRowView(folder: subfolder, select: select)
                 }
             } label: {
-                HStack {
-                    (iconSwitcher(folderName: folder.name ?? "", tinted: tempHasNew)).frame(width: 24, height: 24)
-                    Text(folder.name ?? "")
-                        .foregroundStyle(.black)
-                    Spacer()
-                    if (!isExpanded && folder.aggregatedUnreadCount() > 0) {
-                        UnreadCounter(unreadCount: folder.aggregatedUnreadCount(), hasNew: false)
-                    }
-                }
+                label
             }.font(.subheadline)
                 .padding(.leading)
         } else {
-            HStack {
-                (iconSwitcher(folderName: folder.name ?? "", tinted: tempHasNew)).frame(width: 24, height: 24)
-                Text(folder.name ?? "")
-                    .foregroundStyle(.black)
-                Spacer()
-                if (folder.unreadEmails ?? 0) > 0 {
-                    UnreadCounter(unreadCount: folder.aggregatedUnreadCount(), hasNew: false)
-                }
-            }
-            .onTapGesture {
-                //TODO: Load relevant email list
-            }
-            .padding(.leading)
-            .font(.subheadline)
+            label
+                .padding(.leading)
+                .font(.subheadline)
         }
 
+    }
+
+    // Whether the unread count shows: a group only while collapsed, a plain row whenever it has unread messages
+    private var showsUnread: Bool {
+        folder.subfolders.isEmpty ? (folder.unreadEmails ?? 0) > 0 : !isExpanded && folder.aggregatedUnreadCount() > 0
+    }
+
+    // The folder's icon, name and unread count. The icon and name are a button that selects the folder's mailbox, or
+    // plain for a placeholder folder.
+    private var label: some View {
+        HStack {
+            if let mailbox: Mailbox = folder.mailbox {
+                Button {
+                    select(mailbox)
+                } label: {
+                    name.contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            } else {
+                name
+            }
+            Spacer(minLength: 0)
+            if showsUnread {
+                UnreadCounter(unreadCount: folder.aggregatedUnreadCount(), hasNew: false)
+            }
+        }
+    }
+
+    // The folder's icon and name. In a plain row they fill the width, so the whole row selects. In a group they don't,
+    // which leaves the rest of the row, like the chevron, to expand it.
+    private var name: some View {
+        HStack {
+            (iconSwitcher(folderName: folder.name ?? "", tinted: tempHasNew)).frame(width: 24, height: 24)
+            Text(folder.name ?? "")
+                .foregroundStyle(.black)
+        }
+        .frame(maxWidth: folder.subfolders.isEmpty ? .infinity : nil, alignment: .leading)
     }
 }
 
@@ -102,7 +126,7 @@ struct MailboxDropdownRowView: View {
             )
         ]
     )
-    MailboxDropdownRowView(folder: parentFolder)
+    MailboxDropdownRowView(folder: parentFolder) { _ in }
 }
 
 /// Return the icon to show beside a folder, chosen by the folder's name.

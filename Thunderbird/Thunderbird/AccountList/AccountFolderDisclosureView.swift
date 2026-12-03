@@ -15,14 +15,18 @@ import SwiftUI
 ///
 /// The collapsed unread count is the folder manager's `unreadCount`: every folder's unread emails, subfolders
 /// included. A folder with a `nil` `unreadEmails` counts as zero.
+///
+/// - Parameter select: Called with the mailbox of any folder row that's tapped; the mailbox belongs to this card's
+///   account.
 struct AccountFolderDisclosureView: View {
     @Environment(FolderManager.self) private var folderManager: FolderManager
     @State private var isExpanded: Bool = false
+    var select: (Mailbox) -> Void
 
     var body: some View {
         DisclosureGroup(isExpanded: $isExpanded) {
             ForEach(folderManager.folders) { folder in
-                MailboxDropdownRowView(folder: folder)
+                MailboxDropdownRowView(folder: folder, select: select)
             }
             .padding(.vertical, 10)
         } label: {
@@ -59,6 +63,6 @@ struct AccountFolderDisclosureView: View {
 #Preview {
     @Previewable @State var mailboxes: FolderManager = FolderManager(account: Account("temp@email.com"))
 
-    AccountFolderDisclosureView()
+    AccountFolderDisclosureView { _ in }
         .environment(mailboxes)
 }

@@ -9,9 +9,9 @@ import WebKit
 
 /// A full-screen reader for one email.
 ///
-/// A real `Email` is shown as its HTML body in a `WebView`, and is reloaded from the first account when the view
-/// appears. A placeholder `TempEmail` is shown with the subject, a `SenderView`, an `EmailBodyView`, and any
-/// attachments, plus a toolbar of actions.
+/// A real `Email` is shown as its HTML body in a `WebView`, and is reloaded from its account when the view appears.
+/// A placeholder `TempEmail` is shown with the subject, a `SenderView`, an `EmailBodyView`, and any attachments, plus
+/// a toolbar of actions.
 ///
 /// - Important: The toolbar and the menus in the `TempEmail` layout are mockups. Their buttons do nothing, or just
 ///   show an alert titled with the action's name, except the reply, reply all, forward, and edit as new links, which
@@ -20,21 +20,26 @@ struct ReadEmailView: View {
     init(_ temptEmail: TempEmail) {
         self.tempEmail = temptEmail
         email = nil
+        account = nil
     }
 
-    init(_ email: Email) {
+    /// - Parameters:
+    ///   - email: The email to show.
+    ///   - account: The account the email was loaded from, to reload it from; `nil` to skip the reload.
+    init(_ email: Email, account: Account?) {
         self.email = email
+        self.account = account
         tempEmail = nil
     }
 
-    @Environment(AccountManager.self) private var accountManager: AccountManager
     @State private var isRefreshing: Bool = false
     @State private var email: Email?
+    private let account: Account?
     private let tempEmail: TempEmail?
 
-    /// Reload the email from the first account, keeping the current copy if the reload fails or there is no account.
+    /// Reload the email from its account, keeping the current copy if the reload fails or there is no account.
     private func refresh() async {
-        guard let account: Account = accountManager.allAccounts.first,
+        guard let account,
             let email
         else { return }
         isRefreshing = true
