@@ -260,6 +260,8 @@ extension Account {
 extension Account {
     /// The IMAP client associated with the account.
     ///
+    /// A client that fails to connect or log in isn't kept, so the next access starts with a new one.
+    ///
     /// - Throws: An error if the server protocol mismatches or connection/login fails.
     /// - Returns: An `IMAPClient` instance connected and logged in.
     var imapClient: IMAPClient {
@@ -271,8 +273,8 @@ extension Account {
                         try await client.connect()
                         try await client.authenticate()
                     } catch {
-                        // Drop the client, so the next call starts over with a new one and the stored authorization
-                        try? client.disconnect()
+                        // The client closed its connection. Forget it too, so the next call makes a new client with
+                        // the authorization stored by then; this one keeps the credential it was created with.
                         Self.clients[id] = nil
                         throw error
                     }
@@ -284,13 +286,8 @@ extension Account {
                     throw IMAPError.serverProtocolMismatch
                 }
                 let client: IMAPClient = IMAPClient(try IMAP.Server(incomingServer, authorization: authorization))
-                do {
-                    try await client.connect()
-                    try await client.authenticate()
-                } catch {
-                    try? client.disconnect()  // Close a connection left open by a failed connect
-                    throw error
-                }
+                try await client.connect()
+                try await client.authenticate()
                 Self.clients[id] = client  // Donate to shared pool
                 return client
             }

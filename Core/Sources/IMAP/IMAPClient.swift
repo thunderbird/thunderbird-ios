@@ -42,6 +42,9 @@ public class IMAPClient {
             try await refreshCapabilities()
         } catch {
             logger?.error("\(error)")
+            if channel != nil {
+                try? disconnect()  // Connected, but the capabilities couldn't be read; don't keep the connection
+            }
             throw IMAPError(error)
         }
     }
@@ -64,14 +67,14 @@ public class IMAPClient {
     /// - Throws: ``IMAPError/authenticationCredentialNotFound`` when no ``Authentication`` is provided or configured.
     /// - Throws: ``IMAPError/capabilityNotSupported(_:)`` when the server doesn't advertise the OAuth mechanism.
     /// - Throws: ``IMAPError/commandFailed(_:)`` for every other failure, including a timeout.
-    /// - Note: `PLAIN` credentials that `AUTHENTICATE` rejects are tried again with `LOGIN`, so a wrong password
-    ///   surfaces as the `LOGIN` command failing and not as `authenticationFailed`.
+    /// - Note: `PLAIN` credentials are tried again with `LOGIN` when the server doesn't support `SASL-IR` or answers
+    ///   `AUTHENTICATE` with `NO`, so a wrong password surfaces as the `LOGIN` command failing and not as
+    ///   `authenticationFailed`. No other failure of `AUTHENTICATE` is followed by `LOGIN`.
     /// - Important: Any failure closes the connection, so ``isConnected`` is `false` afterwards and the next attempt
-    ///   starts with ``connect()``. A sign-in that was rejected or never finished leaves nothing else worth keeping:
-    ///   "the client MUST send a complete command (including receiving all command continuation request responses and
-    ///   command continuations for the command) before initiating a new command"
-    ///   ([RFC 9051, section 2.2.1](https://www.rfc-editor.org/rfc/rfc9051#section-2.2.1)), so after an
-    ///   `AUTHENTICATE` that timed out mid-exchange the connection can't carry another command.
+    ///   starts with ``connect()``. A sign-in that timed out may have stopped partway through `AUTHENTICATE`, and
+    ///   nothing else can be sent until it ends: "the client MUST send a complete command (including receiving all
+    ///   command continuation request responses and command continuations for the command) before initiating a new
+    ///   command" ([RFC 9051, section 2.2.1](https://www.rfc-editor.org/rfc/rfc9051#section-2.2.1)).
     public func authenticate(_ authentication: Authentication? = nil) async throws {
         do {
             guard let authentication: Authentication = authentication ?? server.authentication else {
@@ -80,26 +83,14 @@ public class IMAPClient {
             logger?.info("Authenticating \(authentication)…")
             try await signIn(authentication)
         } catch {
-            // Closing is also how thunderbird-android ends a failed sign-in (`RealImapConnection.open`):
+            // thunderbird-android also closes the connection whenever sign-in didn't succeed:
             // https://github.com/thunderbird/thunderbird-android/blob/ac1f0e85f63c1b600ac443d1fb2d939bffff7de5/mail/protocols/imap/src/main/java/com/fsck/k9/mail/store/imap/RealImapConnection.kt#L113-L118
-            logger?.info("Sign-in failed; disconnecting")
             try? disconnect()
             throw error
         }
     }
 
-    /// Whether a failed `AUTHENTICATE PLAIN` may be followed by `LOGIN` on the same connection.
-    ///
-    /// Only when the server never received the command (no `SASL-IR`) or finished it with `NO`. Any other failure,
-    /// including a timeout, may have left the exchange open, and a new command can't be sent until it's complete
-    /// ([RFC 9051, section 2.2.1](https://www.rfc-editor.org/rfc/rfc9051#section-2.2.1)).
-    static func fallsBackToLogin(after error: any Error) -> Bool {
-        switch error as? IMAPError {
-        case .capabilityNotSupported?, .authenticationFailed?: true
-        default: false
-        }
-    }
-
+    // Send the credential with the mechanism it names
     private func signIn(_ authentication: Authentication) async throws {
         switch authentication {
         case .oauthbearer:
@@ -115,7 +106,9 @@ public class IMAPClient {
                 try isSupported(.saslIR)
                 let capabilities: [Capability] = try await execute(command: AuthenticateCommand(authentication))
                 merge(capabilities: capabilities)
-            } catch let error where Self.fallsBackToLogin(after: error) {
+            } catch IMAPError.capabilityNotSupported, IMAPError.authenticationFailed {
+                // `LOGIN` only when `AUTHENTICATE` wasn't sent (no `SASL-IR`) or the server ended it with `NO`.
+                // After any other failure, a timeout included, the exchange may still be open (see `authenticate`).
                 try await login(username: user, password: password)
             }
         }
