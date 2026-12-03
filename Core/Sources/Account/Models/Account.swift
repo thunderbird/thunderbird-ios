@@ -267,8 +267,15 @@ extension Account {
             if let client: IMAPClient = Self.clients[id] as? IMAPClient {
                 // IMAP Client already exists for account ID; reconnect and return
                 if !client.isConnected {
-                    try await client.connect()
-                    try await client.authenticate()
+                    do {
+                        try await client.connect()
+                        try await client.authenticate()
+                    } catch {
+                        // Drop the client, so the next call starts over with a new one and the stored authorization
+                        try? client.disconnect()
+                        Self.clients[id] = nil
+                        throw error
+                    }
                 }
                 return client
             } else {
@@ -277,8 +284,13 @@ extension Account {
                     throw IMAPError.serverProtocolMismatch
                 }
                 let client: IMAPClient = IMAPClient(try IMAP.Server(incomingServer, authorization: authorization))
-                try await client.connect()
-                try await client.authenticate()
+                do {
+                    try await client.connect()
+                    try await client.authenticate()
+                } catch {
+                    try? client.disconnect()  // Close a connection left open by a failed connect
+                    throw error
+                }
                 Self.clients[id] = client  // Donate to shared pool
                 return client
             }
