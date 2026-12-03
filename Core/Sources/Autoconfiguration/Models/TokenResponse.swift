@@ -23,18 +23,25 @@ public struct TokenResponse: Decodable {
 
 /// OAuth2 token response for a refresh-token exchange.
 ///
-/// Unlike ``TokenResponse``, any refresh token in the response is ignored, so callers keep using the existing one.
-/// Providers that rotate refresh tokens will invalidate it.
+/// Unlike ``TokenResponse``, the refresh token is optional: the server "MAY issue a new refresh token"
+/// ([RFC 6749, section 6](https://www.rfc-editor.org/rfc/rfc6749#section-6)).
 public struct RefreshTokenResponse: Decodable {
     /// Bearer token used to authenticate to the mail server.
     public let accessToken: String
     /// Access token lifetime in seconds.
     public let expiresIn: Int
+    /// A new refresh token, when the server rotated it; `nil` when the current one stays valid.
+    ///
+    /// When present, it replaces the stored one: "the client MUST discard the old refresh token and replace it with the
+    /// new refresh token" ([RFC 6749, section 6](https://www.rfc-editor.org/rfc/rfc6749#section-6)).
+    public let refreshToken: String?
 
+    // MARK: Decodable
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Key.self)
         accessToken = try container.decode(String.self, forKey: .accessToken)
         expiresIn = try container.decode(Int.self, forKey: .expiresIn)
+        refreshToken = try container.decodeIfPresent(String.self, forKey: .refreshToken)
     }
 }
 

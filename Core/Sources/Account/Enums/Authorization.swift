@@ -61,6 +61,25 @@ public enum Authorization: CustomStringConvertible, Equatable {
         }
     }
 
+    /// Initializes an OAuth authorization from a refresh-token exchange.
+    ///
+    /// Uses the response's refresh token when it has one, and `refreshToken` otherwise. A server that issues a new
+    /// refresh token can revoke the old one, so "the client MUST discard the old refresh token and replace it with the
+    /// new refresh token" ([RFC 6749, section 6](https://www.rfc-editor.org/rfc/rfc6749#section-6)).
+    ///
+    /// - Parameters:
+    ///   - user: The username used for authorization.
+    ///   - response: The token endpoint's response to the refresh request.
+    ///   - refreshToken: The refresh token sent in the request.
+    ///   - date: The time the response arrived, from which the access token's lifetime is counted.
+    init(user: String, response: RefreshTokenResponse, refreshToken: String, date: Date = Date()) {
+        self = .oauth(
+            user: user,
+            token: .bearer(response.accessToken, date.addingTimeInterval(TimeInterval(response.expiresIn))),
+            refresh: .refresh(response.refreshToken ?? refreshToken)
+        )
+    }
+
     /// Initializes an Authorization from a username and password string, decoding as needed.
     ///
     /// - Parameters:

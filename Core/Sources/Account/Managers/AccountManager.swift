@@ -146,11 +146,8 @@ public final class AccountManager {
             )
             let data: Data = try await URLSession.shared.data(for: tokenRequest).0
             let response: RefreshTokenResponse = try JSONDecoder().decode(RefreshTokenResponse.self, from: data)
-            let token: Token = .bearer(
-                response.accessToken,
-                Date(timeIntervalSinceNow: TimeInterval(response.expiresIn))
-            )
-            return .oauth(user: user, token: token, refresh: .refresh(refreshToken))
+            // Keeps a rotated refresh token (RFC 6749, section 6)
+            return Authorization(user: user, response: response, refreshToken: refreshToken)
         } catch {
             guard attempts > 0 else {
                 throw error  // Retry attempts exhausted, exit
