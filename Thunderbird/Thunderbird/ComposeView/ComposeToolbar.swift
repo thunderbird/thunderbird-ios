@@ -5,7 +5,25 @@
 import InfomaniakRichHTMLEditor
 import SwiftUI
 
+/// `ComposeToolbar` provides formatting controls for a rich HTML editor. The toolbar adapts
+/// to whether the keyboard is shown, revealing formatting options when editing and
+/// general actions when hidden.
 struct ComposeToolbar: View {
+    @State private var textAttributes: TextAttributes
+    @State private var isShowingLinkAlert: Bool
+    @State private var linkText: String = ""
+    @State private var linkUrl: String = ""
+    @Binding private var keyboardShown: Bool
+    @Binding private var selection: String
+
+    /// Creates a new toolbar instance.
+    /// - Parameters:
+    ///   - textAttributes: A proxy used to query and mutate the rich-text selection attributes.
+    ///   - isShowingLinkAlert: A Boolean that indicates whether the link creation alert is presented.
+    ///   - linkText: Default text to use for a new link. When empty, the current selection is used.
+    ///   - linkUrl: Default URL string to use for a new link.
+    ///   - keyboardShown: Binding that indicates whether the editing keyboard is visible.
+    ///   - selection: Binding for the current selected text in the editor, used for link insertion.
     init(
         textAttributes: TextAttributes,
         isShowingLinkAlert: Bool = false,
@@ -22,13 +40,10 @@ struct ComposeToolbar: View {
         self.linkUrl = linkUrl
     }
 
-    @State private var textAttributes: TextAttributes
-    @State private var isShowingLinkAlert: Bool
-    @State private var linkText: String = ""
-    @State private var linkUrl: String = ""
-    @Binding private var keyboardShown: Bool
-    @Binding private var selection: String
-
+    /// The left-aligned portion of the toolbar.
+    ///
+    /// Displays formatting controls when the keyboard is shown; otherwise shows a
+    /// button to reveal the editor toolbar.
     var leftSideToolbar: some View {
         HStack {
             if keyboardShown {
@@ -45,6 +60,7 @@ struct ComposeToolbar: View {
         .padding(.horizontal, 16)
     }
 
+    /// The scrollable set of formatting controls used while editing rich text.
     var textEditorToolbar: some View {
         // Inline bindings allow us to leave the properties as private (set)
         // within `TextAttributes`, and still respond to events.
@@ -175,6 +191,8 @@ struct ComposeToolbar: View {
         .scrollIndicators(.hidden)
     }
 
+    /// The right-aligned portion of the toolbar.
+    /// Shows undo/redo while editing, and attachment/scheduling/more actions otherwise.
     var rightSideToolbar: some View {
         HStack {
             if keyboardShown {
@@ -206,6 +224,7 @@ struct ComposeToolbar: View {
         .padding(.trailing, 16)
     }
 
+    /// The composed toolbar layout combining the left and right sections.
     var body: some View {
         HStack {
             leftSideToolbar
@@ -218,17 +237,23 @@ struct ComposeToolbar: View {
         }
     }
 
+    /// Clears temporary link text and URL state.
     private func clearLinkInfo() {
         linkText = ""
         linkUrl = ""
     }
 }
 
+/// A small, rounded toolbar button that reflects the current formatting state.
 struct EditorToolbarButton: View {
+    /// The system image used to render the button's icon.
     let systemImage: String
+    /// Indicates whether the control is currently active (e.g., bold is applied).
     let isActive: Bool
+    /// The action to perform when the button is tapped.
     let action: () -> Void
 
+    /// The visual representation of the toolbar button.
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
