@@ -127,9 +127,7 @@ public final class AccountManager {
         }
     }
 
-    /// Deletes the specified account, removing associated authorizations and updating persistent storage.
-    ///
-    /// Errors encountered during deletion are recorded in the `error` property.
+    /// Requests a new access token from the account's token endpoint, using its refresh token.
     ///
     /// - Parameters:
     ///   - authConfig: The authorization configuration for the account.
@@ -137,7 +135,7 @@ public final class AccountManager {
     ///   - user: The username of the account that is renewing it's token.
     ///   - retry: The number of times to retry the call if an error is returned. Defaults to 2.
     /// - Throws: Returns an error if the number of retry attempts are exhausted.
-    /// - Returns: An Authorization with an updated token.
+    /// - Returns: An Authorization with the new access token, and with the new refresh token if the server issued one.
     private func renewExpiredToken(authConfig: OAuth2.Configuration, refreshToken: String, user: String, retry attempts: Int = 2) async throws -> Authorization {
         do {
             let tokenRequest: URLRequest = try .refreshToken(
@@ -146,7 +144,6 @@ public final class AccountManager {
             )
             let data: Data = try await URLSession.shared.data(for: tokenRequest).0
             let response: RefreshTokenResponse = try JSONDecoder().decode(RefreshTokenResponse.self, from: data)
-            // Keeps a rotated refresh token (RFC 6749, section 6)
             return Authorization(user: user, response: response, refreshToken: refreshToken)
         } catch {
             guard attempts > 0 else {

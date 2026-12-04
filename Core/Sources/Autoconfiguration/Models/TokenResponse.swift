@@ -30,10 +30,7 @@ public struct RefreshTokenResponse: Decodable {
     public let accessToken: String
     /// Access token lifetime in seconds.
     public let expiresIn: Int
-    /// A new refresh token, when the server rotated it; `nil` when the current one stays valid.
-    ///
-    /// When present, it replaces the stored one: "the client MUST discard the old refresh token and replace it with the
-    /// new refresh token" ([RFC 6749, section 6](https://www.rfc-editor.org/rfc/rfc6749#section-6)).
+    /// The refresh token to use from now on; `nil` when the server didn't issue a new one.
     public let refreshToken: String?
 
     // MARK: Decodable

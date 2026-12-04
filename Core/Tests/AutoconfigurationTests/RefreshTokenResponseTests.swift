@@ -9,8 +9,7 @@ import Testing
 struct RefreshTokenResponseTests {
     //Expect: Decode the new refresh token.
     //Case: When the server rotates the refresh token (https://www.rfc-editor.org/rfc/rfc6749#section-6).
-    @Test(.bug("https://github.com/thunderbird/thunderbird-ios/issues/659", "OAuth: a new refresh token returned by a refresh is discarded"))
-    func refreshTokenResponseInit_decodesRefreshToken_whenResponseIncludesOne() throws {
+    @Test func refreshTokenResponseInit_decodesRefreshToken_whenResponseIncludesOne() throws {
         // Arrange
         let input = Data(#"{"access_token":"ACCESS","token_type":"Bearer","expires_in":3600,"refresh_token":"NEW"}"#.utf8)
         let expected = "NEW"

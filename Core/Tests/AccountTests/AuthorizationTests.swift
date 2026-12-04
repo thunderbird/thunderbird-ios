@@ -67,8 +67,7 @@ struct AuthorizationTests {
     //Expect: Replace the stored refresh token with the new one.
     //Case: When the refresh response carries a new refresh token; "the client MUST discard the old refresh token and
     //  replace it with the new refresh token" (https://www.rfc-editor.org/rfc/rfc6749#section-6).
-    @Test(.bug("https://github.com/thunderbird/thunderbird-ios/issues/659", "OAuth: a new refresh token returned by a refresh is discarded"))
-    func authorizationInit_usesNewRefreshToken_whenRefreshResponseIncludesOne() throws {
+    @Test func authorizationInit_usesNewRefreshToken_whenRefreshResponseIncludesOne() throws {
         // Arrange
         let input = try JSONDecoder().decode(
             RefreshTokenResponse.self,
