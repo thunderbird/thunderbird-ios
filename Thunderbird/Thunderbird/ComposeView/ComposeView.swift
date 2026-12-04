@@ -5,7 +5,9 @@
 import SwiftUI
 import Core
 
+/// A container view for composing or editing an email message.
 struct ComposeView: View {
+    /// The optional email to edit. When nil, a new draft is composed.
     @State var email: Email?
 
     var body: some View {
@@ -23,6 +25,7 @@ struct ComposeView: View {
     }
 }
 
+/// Extends `ToolbarItemPlacement` to modify the default positioning for toolar items.
 private extension ToolbarItemPlacement {
     static var trailing: Self {
         #if os(iOS)

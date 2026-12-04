@@ -6,25 +6,42 @@ import Account
 import SwiftUI
 import Core
 
+/// A header view for composing an email.
+///
+/// `ComposeHeaderView` manages sender selection, recipient address
+/// fields (To, Cc, Bcc, Reply-To), and the subject line. It supports expanding
+/// and collapsing additional recipient fields and can prepopulate values from an existing `Email`.
 struct ComposeHeaderView: View {
-    @State var email: Email?
-
+    /// Provides access to available accounts for sending emails.
     @Environment(AccountManager.self) private var accountManager: AccountManager
+    /// An optional email used to prepopulate header fields when replying or forwarding.
+    @State var email: Email?
+    /// The subject of the email.
     @State private var subject: String = ""
+    /// The list of primary recipients.
     @State private var toRecipients: [String] = []
+    /// The list of Reply-To addresses.
     @State private var replyToRecipients: [String] = []
+    /// The list of carbon copy (Cc) recipients.
     @State private var ccRecipients: [String] = []
+    /// The list of blind carbon copy (Bcc) recipients.
     @State private var bccRecipients: [String] = []
+    /// The unique id of the currently selected sender account.
     @State private var selectedSender: UUID = UUID()
+    /// Controls whether the Cc and Bcc fields are visible.
     @State private var showCCBCC: Bool = false
+    /// Controls whether the Reply-To field is visible.
     @State private var showReplyTo: Bool = false
 
+    /// A user-visible label reflecting the current Cc and Bcc counts.
     var ccBccString: String {
         let ccString = (ccRecipients.count > 0) ? "Cc: \(ccRecipients.count)" : "Cc"
         let bccString = (bccRecipients.count > 0) ? "Bcc \(bccRecipients.count)" : "Bcc"
         return "\(ccString)/\(bccString)"
     }
 
+    /// Populates header fields from an existing email.
+    /// - Parameter email: The source email from which to populate the headers.
     func populateFromEmail(_ email: Email?) {
         guard let email else { return }
 
@@ -36,6 +53,7 @@ struct ComposeHeaderView: View {
         bccRecipients = email.bccStringArray
     }
 
+    /// The account selection field for the message sender.
     var fromField: some View {
         HStack {
             Text("from_header")
@@ -61,6 +79,7 @@ struct ComposeHeaderView: View {
         }
     }
 
+    /// The composed header layout including sender, recipients, and subject.
     var body: some View {
         VStack(spacing: 12) {
             Group {
@@ -69,7 +88,6 @@ struct ComposeHeaderView: View {
 
                     Spacer()
 
-                    // TODO: HOW WOULD DESIGN LIKE TO HANDLE THE SHOW/HIDE NATURE OF THIS FIELD?
                     Button("", systemImage: (showReplyTo ? "chevron.up" : "chevron.down")) {
                         withAnimation {
                             showReplyTo.toggle()
@@ -130,115 +148,6 @@ struct ComposeHeaderView: View {
             selectedSender = accountManager.allAccounts.first?.id ?? UUID()
             populateFromEmail(email)
         }
-    }
-}
-
-struct MultiAddressBar: View {
-    init(
-        _ header: LocalizedStringResource = "",
-        _ entryText: Binding<[String]>,
-        onPillTap: ((String) -> Void)? = nil
-    ) {
-        headerText = header
-        _entryText = entryText
-        self.onPillTap = onPillTap
-    }
-
-    private var headerText: LocalizedStringResource
-    private var onPillTap: ((String) -> Void)?
-
-    @Binding private var entryText: [String]
-    @State private var entryString: String = ""
-    @FocusState private var isEntryFocused: Bool
-
-    var body: some View {
-        VStack(alignment: .leading) {
-            HStack {
-                Text(headerText)
-                    .fixedSize()
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.gray)
-
-                TextField("", text: $entryString)
-                    .textFieldStyle(.automatic)
-                    .focused($isEntryFocused)
-                    #if os(iOS)
-                .autocapitalization(.none)
-                    #endif
-                    .autocorrectionDisabled()
-                    .focusable()
-                    .onSubmit {
-                        withAnimation {
-                            entryText.append(entryString)
-                            entryString = ""
-                        }
-                    }
-            }
-
-            HStackWrap {
-                ForEach(entryText, id: \.self) { email in
-                    EmailPill(email, $entryText) { tapped in
-                        withAnimation {
-                            entryString = tapped
-                        }
-                        isEntryFocused = true
-                        onPillTap?(tapped)
-                    }
-                }
-            }
-        }
-    }
-}
-
-struct EmailPill: View {
-    init(_ email: String, _ currentEntries: Binding<[String]>, onTap: @escaping (String) -> Void) {
-        emailAddress = email
-        _entries = currentEntries
-        self.onTap = onTap
-    }
-
-    @State private var emailAddress: String
-    @State private var selectedEmail: String?
-    @Binding private var entries: [String]
-    private let onTap: (String) -> Void
-
-    var selected: Bool {
-        selectedEmail == emailAddress
-    }
-
-    var body: some View {
-        HStack {
-            if !emailAddress.isEmailAddress {
-                Image(systemName: "exclamationmark.triangle")
-                    // TODO: Use `.textIconCritical` when bolt is integrated.
-                    .foregroundStyle(.red)
-            }
-
-            Text(emailAddress)
-                // TODO: Switch to `.textIconBrand` and `.textIconSecondary` when bolt is integrated.
-                .foregroundStyle(emailAddress.isEmailAddress ? .blue : .red)
-                .onTapGesture {
-                    withAnimation {
-                        onTap(emailAddress)
-                        let _ = entries.remove(at: entries.firstIndex(of: emailAddress)!)
-                    }
-                }
-        }
-        .padding(4)
-        .padding(.horizontal, 8)
-        .background(
-            emailAddress.isEmailAddress
-                ? AnyView(
-                    Capsule()
-                        .stroke(lineWidth: 0.5)
-                        .foregroundStyle(.gray)
-                )
-                : AnyView(
-                    Capsule()
-                        // TODO: Use `.textIconCritical` when bolt is integrated.
-                        .fill(.red.opacity(0.2))
-                )
-        )
     }
 }
 
