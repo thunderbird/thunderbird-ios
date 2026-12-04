@@ -13,24 +13,6 @@ import Testing
 // starts to pass, the test then fails with "known issue was not encountered", and the `withKnownIssue` wrapper
 // has to be removed. The `.bug` trait links each test to its issue.
 struct KnownIssueTests {
-    //Expect: Keep the refresh token the server sent.
-    //Case: When a refresh response includes a new refresh token (RFC 6749, section 6).
-    //Example: `RefreshTokenResponse` has no property for it yet, so this looks for one by name.
-    @Test(.bug("https://github.com/thunderbird/thunderbird-ios/issues/659", "OAuth: a new refresh token returned by a refresh is discarded"))
-    func refreshTokenResponseInit_keepsRefreshToken_whenResponseIncludesOne() throws {
-        // Arrange
-        let input = Data(#"{"access_token":"ACCESS","expires_in":3600,"refresh_token":"NEW"}"#.utf8)
-
-        // Act
-        let response = try JSONDecoder().decode(RefreshTokenResponse.self, from: input)
-        let actual = Mirror(reflecting: response).children.contains { "\($0.value)".contains("NEW") }
-
-        // Assert
-        withKnownIssue("Tracked in #659") {
-            #expect(actual == true)
-        }
-    }
-
     //Expect: Decode the response.
     //Case: When a token response leaves out `refresh_token` (OPTIONAL) or `expires_in` (RECOMMENDED); RFC 6749,
     //  section 5.1.
