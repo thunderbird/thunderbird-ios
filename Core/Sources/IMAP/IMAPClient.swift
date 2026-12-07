@@ -25,6 +25,9 @@ public class IMAPClient {
     }
 
     /// Bootstrap NIO channel, connect to the configured ``Server``.
+    ///
+    /// - Throws: An ``IMAPError`` when the connection can't be opened or the server's capabilities can't be read. The
+    ///   connection is closed either way, so ``isConnected`` is `false` afterwards.
     public func connect() async throws {
         logger?.info("Connecting to \(self.server)…")
         resetInactiveChannel()
@@ -107,8 +110,11 @@ public class IMAPClient {
                 let capabilities: [Capability] = try await execute(command: AuthenticateCommand(authentication))
                 merge(capabilities: capabilities)
             } catch IMAPError.capabilityNotSupported, IMAPError.authenticationFailed {
-                // `LOGIN` only when `AUTHENTICATE` wasn't sent (no `SASL-IR`) or the server ended it with `NO`.
-                // After any other failure, a timeout included, the exchange may still be open (see `authenticate`).
+                // `LOGIN` only when `AUTHENTICATE` wasn't sent (no `SASL-IR`) or the server ended it with `NO`, which
+                // is also how a server turns down the mechanism itself: "If the requested authentication mechanism is
+                // not supported, the server SHOULD reject the AUTHENTICATE command by sending a tagged NO response"
+                // (RFC 9051, section 6.2.2). After any other failure, a timeout included, the exchange may still be
+                // open (see `authenticate`).
                 try await login(username: user, password: password)
             }
         }

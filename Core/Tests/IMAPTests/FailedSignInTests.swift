@@ -14,7 +14,6 @@ struct FailedSignInTests {
     //  `AUTHENTICATE PLAIN` and the `LOGIN` that follows it.
     //Source: https://github.com/thunderbird/thunderbird-android/blob/ac1f0e85f63c1b600ac443d1fb2d939bffff7de5/mail/protocols/imap/src/test/java/com/fsck/k9/mail/store/imap/RealImapConnectionTest.kt#L378-L391
     @Test(
-        .bug("https://github.com/thunderbird/thunderbird-ios/issues/654", "IMAP: a failed sign-in leaves the connection open and cached, so later commands fail until the app restarts"),
         arguments: [
             Authentication.xoauth2("user@example.com", token: "EXPIRED"),
             Authentication.plain("user@example.com", password: "wrong")
@@ -79,8 +78,7 @@ struct FailedSignInTests {
     //Case: When `AUTHENTICATE PLAIN` fails any other way than `NO`, here with `BAD`. A timeout reaches the same code as
     //  the same error, and after one the exchange may still be open: "the client MUST send a complete command ...
     //  before initiating a new command" (https://www.rfc-editor.org/rfc/rfc9051#section-2.2.1).
-    @Test(.bug("https://github.com/thunderbird/thunderbird-ios/issues/654", "IMAP: a failed sign-in leaves the connection open and cached, so later commands fail until the app restarts"))
-    func authenticate_doesNotSendLogin_whenAuthenticatePlainFailsWithoutNO() async throws {
+    @Test func authenticate_doesNotSendLogin_whenAuthenticatePlainFailsWithoutNO() async throws {
         // Arrange
         let server = try await ScriptedIMAPServer(authenticate: "BAD", login: "OK")
         let client: IMAPClient = try await server.connectedClient()
