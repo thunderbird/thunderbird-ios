@@ -75,7 +75,7 @@ public enum Authorization: CustomStringConvertible, Equatable {
     init(user: String, response: RefreshTokenResponse, refreshToken: String, date: Date = Date()) {
         self = .oauth(
             user: user,
-            token: .bearer(response.accessToken, date.addingTimeInterval(TimeInterval(response.expiresIn))),
+            token: .bearer(response.accessToken, response.expiration(from: date)),
             refresh: .refresh(response.refreshToken ?? refreshToken)
         )
     }

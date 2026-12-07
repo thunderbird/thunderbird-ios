@@ -85,13 +85,10 @@ struct OAuthButton: View {
                 throw AccountError.emailAddressNotSupported
             }
             let request: URLRequest = try URLRequest.token(authConfig, code: code, pkce: pkce)
-            let data: Data = try await URLSession.shared.data(for: request).0
-            let response: TokenResponse = try JSONDecoder().decode(TokenResponse.self, from: data)
-            let refreshToken: Token = .refresh(response.refreshToken)
-            let token: Token = .bearer(
-                response.accessToken,
-                Date(timeIntervalSinceNow: TimeInterval(response.expiresIn))
-            )
+            let response: TokenResponse = try await URLSession.shared.token(request)
+            let token: Token = .bearer(response.accessToken, response.expiration())
+            // An empty refresh token means none was issued; `AccountManager` skips refreshing it.
+            let refreshToken: Token = .refresh(response.refreshToken ?? "")
             account.authorization = .oauth(user: emailAddress.value, token: token, refresh: refreshToken)
         } catch {
             self.error = error

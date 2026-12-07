@@ -107,4 +107,25 @@ struct AuthorizationTests {
         // Assert
         #expect(actual == expected)
     }
+
+    //Expect: Never expire the access token, so it's used until a server rejects it.
+    //Case: When the refresh response has no `expires_in` (RFC 6749, section 5.1: RECOMMENDED).
+    @Test func authorizationInit_neverExpires_whenRefreshResponseHasNoExpiresIn() throws {
+        // Arrange
+        let input = try JSONDecoder().decode(
+            RefreshTokenResponse.self,
+            from: Data(#"{"access_token":"ACCESS","token_type":"Bearer"}"#.utf8)
+        )
+        let expected: Authorization = .oauth(
+            user: "user@example.com",
+            token: .bearer("ACCESS", .distantFuture),
+            refresh: .refresh("OLD")
+        )
+
+        // Act
+        let actual = Authorization(user: "user@example.com", response: input, refreshToken: "OLD", date: testExpirDate)
+
+        // Assert
+        #expect(actual == expected)
+    }
 }
