@@ -130,6 +130,34 @@ public class IMAPClient {
         }
     }
 
+    /// Authenticate with connected IMAP ``Server`` using credentials from `credential`, asking it for a new OAuth token
+    /// and trying once more if the server rejects the first one.
+    ///
+    /// `credential` is called with `nil` for the first attempt. If the server rejects an `OAUTHBEARER` or `XOAUTH2`
+    /// token in a way that ``IMAPError/suggestsNewToken`` says a new token could fix, it is called again with the
+    /// rejected credential, and the client signs in with what it returns, reconnecting first if the connection closed.
+    /// A connection can outlive its token, and the server is the only one that knows when it has stopped accepting it:
+    /// "The client MAY request a new access token and retry the protected resource request"
+    /// ([RFC 6750, section 3.1](https://www.rfc-editor.org/rfc/rfc6750#section-3.1)). thunderbird-android retries the
+    /// same way, once.
+    ///
+    /// - Parameter credential: Returns the credential to sign in with; its argument is the credential the server
+    ///   just rejected, or `nil` on the first attempt. Return a new token for a rejected one.
+    /// - Throws: Whatever ``authenticate(_:)`` throws for the last attempt, or what `credential` throws.
+    public func authenticate(with credential: (_ rejected: Authentication?) async throws -> Authentication) async throws {
+        let authentication: Authentication = try await credential(nil)
+        do {
+            try await authenticate(authentication)
+        } catch let error as IMAPError where authentication.isOAuth && error.suggestsNewToken {
+            logger?.info("Token rejected; retrying with a new token…")
+            let retry: Authentication = try await credential(authentication)
+            if !isConnected {
+                try await connect()
+            }
+            try await authenticate(retry)
+        }
+    }
+
     /// Log in to connected IMAP ``Server`` using basic credentials.
     public func login(username: String, password: String) async throws {
         logger?.info("Logging in \(username)…")

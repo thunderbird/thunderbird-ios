@@ -5,7 +5,7 @@
 import Foundation
 
 /// Represents an OAuth token for authentication, either bearer or refresh.
-public enum Token: CustomStringConvertible, Equatable {
+public enum Token: CustomStringConvertible, Equatable, Sendable {
     /// Bearer access token with its expiration date.
     case bearer(String, Date)
     /// Refresh token.

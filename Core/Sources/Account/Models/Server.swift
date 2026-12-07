@@ -150,6 +150,17 @@ extension IMAP.Authentication {
     }
 }
 
+/// Extends `IMAP.Authentication` with the OAuth access token it carries.
+extension IMAP.Authentication {
+    /// The OAuth access token, or `nil` for a password.
+    var oauthToken: String? {
+        switch self {
+        case .oauthbearer(_, let token), .xoauth2(_, let token): token
+        case .plain: nil
+        }
+    }
+}
+
 /// Extends `JMAPError` with additional error reasons.
 extension JMAPError {
     /// Error indicating OAuth 2.0 is not supported for this JMAP configuration.

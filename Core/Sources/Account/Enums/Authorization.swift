@@ -5,7 +5,7 @@
 import Foundation
 
 /// Represents an authorization credential for a user, either basic authentication or OAuth.
-public enum Authorization: CustomStringConvertible, Equatable {
+public enum Authorization: CustomStringConvertible, Equatable, Sendable {
     /// Basic authorization with username and password.
     case basic(user: String, password: String)
     /// OAuth authorization with access and refresh tokens.

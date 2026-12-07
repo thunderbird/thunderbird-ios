@@ -56,11 +56,11 @@ extension Account {
                         guard let incomingServer: Server = account.incomingServer else {
                             throw IMAPError.serverProtocolMismatch
                         }
-                        let client: IMAPClient = IMAPClient(try IMAP.Server(incomingServer, authorization: authorization))
+                        let client: IMAPClient = IMAPClient(try IMAP.Server(incomingServer, authorization: account.authorization))
                         try await client.connect()
                         continuation.yield(.success(description))
                         description = "IMAP AUTHENTICATE"
-                        try await client.authenticate()
+                        try await client.authenticate(with: account.imapAuthentication)
                         continuation.yield(.success(description))
                         for capability in client.capabilities {
                             try await Task.sleep(for: duration)  // Just for drama
@@ -71,6 +71,7 @@ extension Account {
                         guard let outgoingServer: Server = account.outgoingServer else {
                             throw SMTPError.serverProtocolMismatch
                         }
+                        let authorization: Authorization = try await AuthorizationProvider.shared.authorization(for: account)
                         let _: SMTPClient = SMTPClient(try SMTP.Server(outgoingServer, authorization: authorization))
                         continuation.yield(.success(description))
                     } catch {
@@ -81,6 +82,7 @@ extension Account {
                         guard let server: Server = account.servers.first else {
                             throw JMAPError.serverProtocolMismatch
                         }
+                        let authorization: Authorization = try await AuthorizationProvider.shared.authorization(for: account)
                         let client: JMAPClient = try await .session(try JMAP.Server(server, authorization: authorization))
                         guard let session: Session = client.session else {
                             throw JMAPError.sessionNotFound

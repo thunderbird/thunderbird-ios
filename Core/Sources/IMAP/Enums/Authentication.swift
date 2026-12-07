@@ -30,6 +30,14 @@ public enum Authentication: CustomStringConvertible, Equatable, Sendable {
         }
     }
 
+    /// Whether this is an OAuth token (`OAUTHBEARER` or `XOAUTH2`) rather than a password.
+    public var isOAuth: Bool {
+        switch self {
+        case .oauthbearer, .xoauth2: true
+        case .plain: false
+        }
+    }
+
     var initialResponse: InitialResponse {
         get throws {
             var data: Data = Data()

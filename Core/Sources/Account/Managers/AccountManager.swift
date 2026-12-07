@@ -100,60 +100,18 @@ public final class AccountManager {
         }
     }
 
-    /// Checks all OAuth2 accounts for expired authorizations and attempts to renew them asynchronously.
+    /// Refreshes the access token of every OAuth2 account whose token has expired or expires within
+    /// ``AuthorizationProvider/refreshMargin``.
     ///
+    /// Signing in refreshes a token when needed anyway (see ``AuthorizationProvider``); this does it ahead of time.
     /// Any errors during renewal are recorded in the `error` property.
     public func checkAndRenewExpirations() async {
-        for account in allAccounts {
-            guard account.authenticationType == .oauth2, account.authorization.isExpired,
-                let refreshToken: String = account.authorization.refreshToken, !refreshToken.isEmpty,
-                let user: String = account.incomingServer?.username
-            else {
-                continue
-            }
+        for account in allAccounts where account.authenticationType == .oauth2 {
             do {
-                var account: Account = account
-                guard let authConfig: OAuth2.Configuration = try await account.authConfig else {
-                    throw URLError(.unsupportedURL)
-                }
-                account.authorization = try await renewExpiredToken(
-                    authConfig: authConfig,
-                    refreshToken: refreshToken,
-                    user: user
-                )
+                _ = try await AuthorizationProvider.shared.authorization(for: account)
             } catch {
                 self.error = .authorization(error)
             }
-        }
-    }
-
-    /// Requests a new access token from the account's token endpoint, using its refresh token.
-    ///
-    /// Only temporary failures (``TokenError/isTemporary``) are retried; a rejected refresh token is thrown at once.
-    ///
-    /// - Parameters:
-    ///   - authConfig: The authorization configuration for the account.
-    ///   - refreshToken: The current refresh token stored for the account.
-    ///   - user: The username of the account that is renewing it's token.
-    ///   - retry: The number of times to retry a temporary failure. Defaults to 2.
-    /// - Throws: ``TokenError``, or a `DecodingError` if the response isn't a valid token response.
-    /// - Returns: An Authorization with the new access token, and with the new refresh token if the server issued one.
-    private func renewExpiredToken(authConfig: OAuth2.Configuration, refreshToken: String, user: String, retry attempts: Int = 2) async throws -> Authorization {
-        do {
-            let tokenRequest: URLRequest = try .refreshToken(
-                authConfig,
-                refreshToken: refreshToken
-            )
-            let response: TokenResponse = try await URLSession.shared.token(tokenRequest)
-            return Authorization(user: user, response: response, refreshToken: refreshToken)
-        } catch let error as TokenError where error.isTemporary && attempts > 0 {
-            // Retry request, decrementing remaining attempts
-            return try await renewExpiredToken(
-                authConfig: authConfig,
-                refreshToken: refreshToken,
-                user: user,
-                retry: attempts - 1
-            )
         }
     }
 

@@ -54,6 +54,22 @@ public enum IMAPError: Error, CustomStringConvertible, Equatable {
         }
     }
 
+    /// Whether signing in again with a new OAuth token might succeed where this token was rejected.
+    ///
+    /// `true` for ``authenticationFailed(_:failure:)`` unless the server's error result names a `status` other than
+    /// `400`; a rejection without an error result, or with one that isn't a JSON object with a `status`, is `true`.
+    /// This is the rule thunderbird-android applies before retrying with a new token
+    /// (`XOAuth2ChallengeParser.shouldRetry`).
+    public var suggestsNewToken: Bool {
+        guard case .authenticationFailed(_, let failure) = self else {
+            return false
+        }
+        guard let status: String = failure?.status else {
+            return true
+        }
+        return status == "400"
+    }
+
     static func capabilityNotSupported(_ capability: Capability) -> Self {
         .capabilityNotSupported("\(capability)")
     }
