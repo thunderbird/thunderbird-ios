@@ -11,6 +11,9 @@ import OSLog
 import Synchronization
 
 /// Configure `IMAPClient` with a single ``Server``.
+///
+/// A client owns the thread its connection runs on. Releasing the last reference to a client closes its connection, if
+/// it is still open, and ends that thread.
 public class IMAPClient {
     public let server: Server
 
@@ -70,9 +73,10 @@ public class IMAPClient {
     /// - Throws: ``IMAPError/authenticationCredentialNotFound`` when no ``Authentication`` is provided or configured.
     /// - Throws: ``IMAPError/capabilityNotSupported(_:)`` when the server doesn't advertise the OAuth mechanism.
     /// - Throws: ``IMAPError/commandFailed(_:)`` for every other failure, including a timeout.
-    /// - Note: `PLAIN` credentials are tried again with `LOGIN` when the server doesn't support `SASL-IR` or answers
-    ///   `AUTHENTICATE` with `NO`, so a wrong password surfaces as the `LOGIN` command failing and not as
-    ///   `authenticationFailed`. No other failure of `AUTHENTICATE` is followed by `LOGIN`.
+    /// - Note: `PLAIN` credentials are sent with `LOGIN` when the server doesn't advertise `AUTH=PLAIN` and `SASL-IR`,
+    ///   and tried again with `LOGIN` when it answers `AUTHENTICATE` with `NO`, so a wrong password surfaces as the
+    ///   `LOGIN` command failing and not as `authenticationFailed`. No other failure of `AUTHENTICATE` is followed by
+    ///   `LOGIN`.
     /// - Important: Any failure closes the connection, so ``isConnected`` is `false` afterwards and the next attempt
     ///   starts with ``connect()``. A sign-in that timed out may have stopped partway through `AUTHENTICATE`, and
     ///   nothing else can be sent until it ends: "the client MUST send a complete command (including receiving all
@@ -106,11 +110,17 @@ public class IMAPClient {
             merge(capabilities: capabilities)
         case .plain(let user, let password):
             do {
+                // Only a mechanism the server lists: "The server SHOULD list its supported authentication mechanisms
+                // in the response to the CAPABILITY command so that the client knows which authentication mechanisms
+                // to use" (RFC 9051, section 6.2.2). thunderbird-android goes straight to `LOGIN` without `AUTH=PLAIN`:
+                // https://github.com/thunderbird/thunderbird-android/blob/ac1f0e85f63c1b600ac443d1fb2d939bffff7de5/mail/protocols/imap/src/main/java/com/fsck/k9/mail/store/imap/RealImapConnection.kt#L335-L343
+                try isSupported(.authenticate(.plain))
                 try isSupported(.saslIR)
                 let capabilities: [Capability] = try await execute(command: AuthenticateCommand(authentication))
                 merge(capabilities: capabilities)
             } catch IMAPError.capabilityNotSupported, IMAPError.authenticationFailed {
-                // `LOGIN` only when `AUTHENTICATE` wasn't sent (no `SASL-IR`) or the server ended it with `NO`, which
+                // `LOGIN` only when `AUTHENTICATE` wasn't sent (no `AUTH=PLAIN` or `SASL-IR`) or the server ended it
+                // with `NO`, which
                 // is also how a server turns down the mechanism itself: "If the requested authentication mechanism is
                 // not supported, the server SHOULD reject the AUTHENTICATE command by sending a tagged NO response"
                 // (RFC 9051, section 6.2.2). After any other failure, a timeout included, the exchange may still be
@@ -276,6 +286,14 @@ public class IMAPClient {
         group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
         self.server = server
         self.logger = logger
+    }
+
+    deinit {
+        // An event loop group keeps its threads, and any channel open on them, until it is shut down: "Those threads
+        // will not be shut down until `shutdownGracefully` or `syncShutdownGracefully` is called" (NIOPosix,
+        // `MultiThreadedEventLoopGroup`). Not the blocking one, since the last reference can be released anywhere,
+        // the group's own thread included.
+        group.shutdownGracefully { _ in }
     }
 
     // Run IMAP command through NIO `IMAPClientHandler` in channel and handle results. Commands run one at a time, in
