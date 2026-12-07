@@ -63,4 +63,48 @@ struct AuthorizationTests {
                 )
         )
     }
+
+    //Expect: Replace the stored refresh token with the new one.
+    //Case: When the refresh response carries a new refresh token; "the client MUST discard the old refresh token and
+    //  replace it with the new refresh token" (https://www.rfc-editor.org/rfc/rfc6749#section-6).
+    @Test func authorizationInit_usesNewRefreshToken_whenRefreshResponseIncludesOne() throws {
+        // Arrange
+        let input = try JSONDecoder().decode(
+            RefreshTokenResponse.self,
+            from: Data(#"{"access_token":"ACCESS","token_type":"Bearer","expires_in":3600,"refresh_token":"NEW"}"#.utf8)
+        )
+        let expected: Authorization = .oauth(
+            user: "user@example.com",
+            token: .bearer("ACCESS", testExpirDate.addingTimeInterval(3600)),
+            refresh: .refresh("NEW")
+        )
+
+        // Act
+        let actual = Authorization(user: "user@example.com", response: input, refreshToken: "OLD", date: testExpirDate)
+
+        // Assert
+        #expect(actual == expected)
+    }
+
+    //Expect: Keep the current refresh token.
+    //Case: When the refresh response has no refresh token, since the server only "MAY issue a new refresh token"
+    //  (https://www.rfc-editor.org/rfc/rfc6749#section-6).
+    @Test func authorizationInit_keepsCurrentRefreshToken_whenRefreshResponseHasNone() throws {
+        // Arrange
+        let input = try JSONDecoder().decode(
+            RefreshTokenResponse.self,
+            from: Data(#"{"access_token":"ACCESS","token_type":"Bearer","expires_in":3600}"#.utf8)
+        )
+        let expected: Authorization = .oauth(
+            user: "user@example.com",
+            token: .bearer("ACCESS", testExpirDate.addingTimeInterval(3600)),
+            refresh: .refresh("OLD")
+        )
+
+        // Act
+        let actual = Authorization(user: "user@example.com", response: input, refreshToken: "OLD", date: testExpirDate)
+
+        // Assert
+        #expect(actual == expected)
+    }
 }
