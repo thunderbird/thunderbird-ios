@@ -72,7 +72,7 @@ public enum Authorization: CustomStringConvertible, Equatable {
     ///   - response: The token endpoint's response to the refresh request.
     ///   - refreshToken: The refresh token sent in the request.
     ///   - date: The time the response arrived, from which the access token's lifetime is counted.
-    init(user: String, response: RefreshTokenResponse, refreshToken: String, date: Date = Date()) {
+    init(user: String, response: TokenResponse, refreshToken: String, date: Date = Date()) {
         self = .oauth(
             user: user,
             token: .bearer(response.accessToken, response.expiration(from: date)),

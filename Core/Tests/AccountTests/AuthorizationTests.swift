@@ -70,7 +70,7 @@ struct AuthorizationTests {
     @Test func authorizationInit_usesNewRefreshToken_whenRefreshResponseIncludesOne() throws {
         // Arrange
         let input = try JSONDecoder().decode(
-            RefreshTokenResponse.self,
+            TokenResponse.self,
             from: Data(#"{"access_token":"ACCESS","token_type":"Bearer","expires_in":3600,"refresh_token":"NEW"}"#.utf8)
         )
         let expected: Authorization = .oauth(
@@ -92,7 +92,7 @@ struct AuthorizationTests {
     @Test func authorizationInit_keepsCurrentRefreshToken_whenRefreshResponseHasNone() throws {
         // Arrange
         let input = try JSONDecoder().decode(
-            RefreshTokenResponse.self,
+            TokenResponse.self,
             from: Data(#"{"access_token":"ACCESS","token_type":"Bearer","expires_in":3600}"#.utf8)
         )
         let expected: Authorization = .oauth(
@@ -113,7 +113,7 @@ struct AuthorizationTests {
     @Test func authorizationInit_neverExpires_whenRefreshResponseHasNoExpiresIn() throws {
         // Arrange
         let input = try JSONDecoder().decode(
-            RefreshTokenResponse.self,
+            TokenResponse.self,
             from: Data(#"{"access_token":"ACCESS","token_type":"Bearer"}"#.utf8)
         )
         let expected: Authorization = .oauth(

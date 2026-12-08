@@ -144,7 +144,7 @@ public final class AccountManager {
                 authConfig,
                 refreshToken: refreshToken
             )
-            let response: RefreshTokenResponse = try await URLSession.shared.token(tokenRequest)
+            let response: TokenResponse = try await URLSession.shared.token(tokenRequest)
             return Authorization(user: user, response: response, refreshToken: refreshToken)
         } catch let error as TokenError where error.isTemporary && attempts > 0 {
             // Retry request, decrementing remaining attempts

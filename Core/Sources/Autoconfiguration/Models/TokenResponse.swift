@@ -37,9 +37,6 @@ public struct TokenResponse: Decodable {
     }
 }
 
-/// OAuth2 token response for a refresh-token exchange, which has the same fields as any other ``TokenResponse``.
-public typealias RefreshTokenResponse = TokenResponse
-
 /// Snake-case keys of the OAuth2 token response.
 private enum Key: String, CodingKey {
     case accessToken = "access_token"
