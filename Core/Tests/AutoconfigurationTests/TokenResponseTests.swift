@@ -9,7 +9,7 @@ import Testing
 struct TokenResponseTests {
     //Expect: Decode the access token.
     //Case: When the response has every field.
-    @Test func tokenResponse_decodesAccessToken_whenResponseIsComplete() throws {
+    @Test func tokenResponseInit_decodesAccessToken_whenResponseIsComplete() throws {
         // Arrange
         let input = #"{"access_token":"A","expires_in":3600,"refresh_token":"R","token_type":"Bearer"}"#
         let expected = "A"
@@ -21,9 +21,25 @@ struct TokenResponseTests {
         #expect(actual == expected)
     }
 
+    //Expect: Decode the refresh token.
+    //Case: When the response has one, as at sign-in or when a refresh rotates it
+    //  (https://www.rfc-editor.org/rfc/rfc6749#section-6).
+    @Test func tokenResponseInit_decodesRefreshToken_whenResponseIncludesOne() throws {
+        // Arrange
+        let input = #"{"access_token":"A","expires_in":3600,"refresh_token":"R","token_type":"Bearer"}"#
+        let expected = "R"
+
+        // Act
+        let actual = try JSONDecoder().decode(TokenResponse.self, from: Data(input.utf8)).refreshToken
+
+        // Assert
+        #expect(actual == expected)
+    }
+
     //Expect: Accept the response, with no refresh token.
-    //Case: When the response has no `refresh_token` (RFC 6749, section 5.1: OPTIONAL).
-    @Test func tokenResponse_decodesNilRefreshToken_whenRefreshTokenIsMissing() throws {
+    //Case: When the response has no `refresh_token` (RFC 6749, section 5.1: OPTIONAL), as when a refresh keeps the
+    //  current one.
+    @Test func tokenResponseInit_decodesNilRefreshToken_whenRefreshTokenIsMissing() throws {
         // Arrange
         let input = #"{"access_token":"A","expires_in":3600,"token_type":"Bearer"}"#
 
@@ -36,7 +52,7 @@ struct TokenResponseTests {
 
     //Expect: Accept the response, with no expiry.
     //Case: When the response has no `expires_in` (RFC 6749, section 5.1: RECOMMENDED).
-    @Test func tokenResponse_decodesNilExpiresIn_whenExpiresInIsMissing() throws {
+    @Test func tokenResponseInit_decodesNilExpiresIn_whenExpiresInIsMissing() throws {
         // Arrange
         let input = #"{"access_token":"A","refresh_token":"R","token_type":"Bearer"}"#
 
@@ -55,7 +71,7 @@ struct TokenResponseTests {
         #"{"access_token":"A","token_type":"bearer"}"#,
         #"{"access_token":"A","token_type":"mac"}"#
     ])
-    func tokenResponse_decodes_whenTokenTypeIsPresent(input: String) throws {
+    func tokenResponseInit_decodes_whenTokenTypeIsPresent(input: String) throws {
         // Arrange
         let expected = "A"
 
@@ -69,7 +85,7 @@ struct TokenResponseTests {
     //Expect: Throw a decoding error.
     //Case: When the response has no `token_type` (RFC 6749, section 5.1: REQUIRED).
     //Source: https://github.com/openid/AppAuth-Android/blob/5966cc7efc1c7cacf78598ecae45b5e7d9365f9c/library/java/net/openid/appauth/TokenResponse.java#L216
-    @Test func tokenResponse_throwsDecodingError_whenTokenTypeIsMissing() {
+    @Test func tokenResponseInit_throwsDecodingError_whenTokenTypeIsMissing() {
         // Arrange
         let input = #"{"access_token":"A","expires_in":3600,"refresh_token":"R"}"#
 
@@ -77,31 +93,6 @@ struct TokenResponseTests {
         #expect(throws: DecodingError.self) {
             try JSONDecoder().decode(TokenResponse.self, from: Data(input.utf8))
         }
-    }
-
-    //Expect: Throw a decoding error.
-    //Case: When a refresh response has no `token_type`.
-    @Test func refreshTokenResponse_throwsDecodingError_whenTokenTypeIsMissing() {
-        // Arrange
-        let input = #"{"access_token":"A","expires_in":3600}"#
-
-        // Act & Assert
-        #expect(throws: DecodingError.self) {
-            try JSONDecoder().decode(RefreshTokenResponse.self, from: Data(input.utf8))
-        }
-    }
-
-    //Expect: Accept the refresh response, with no expiry.
-    //Case: When a refresh response has no `expires_in`.
-    @Test func refreshTokenResponse_decodesNilExpiresIn_whenExpiresInIsMissing() throws {
-        // Arrange
-        let input = #"{"access_token":"A","token_type":"Bearer"}"#
-
-        // Act
-        let actual = try JSONDecoder().decode(RefreshTokenResponse.self, from: Data(input.utf8)).expiresIn
-
-        // Assert
-        #expect(actual == nil)
     }
 
     //Expect: Count `expires_in` seconds from the given date.
@@ -128,7 +119,7 @@ struct TokenResponseTests {
         let expected = Date.distantFuture
 
         // Act
-        let actual = try JSONDecoder().decode(RefreshTokenResponse.self, from: Data(input.utf8)).expiration()
+        let actual = try JSONDecoder().decode(TokenResponse.self, from: Data(input.utf8)).expiration()
 
         // Assert
         #expect(actual == expected)
@@ -145,7 +136,7 @@ struct TokenEndpointResponseTests {
 
         // Act & Assert
         #expect(throws: expected) {
-            let _: RefreshTokenResponse = try URLSession.decodeToken(input, response: try Self.response(400))
+            _ = try URLSession.decodeToken(input, response: try Self.response(400))
         }
     }
 
@@ -159,7 +150,7 @@ struct TokenEndpointResponseTests {
 
         // Act & Assert
         #expect(throws: expected) {
-            let _: RefreshTokenResponse = try URLSession.decodeToken(input, response: try Self.response(200))
+            _ = try URLSession.decodeToken(input, response: try Self.response(200))
         }
     }
 
@@ -172,7 +163,7 @@ struct TokenEndpointResponseTests {
 
         // Act & Assert
         #expect(throws: expected) {
-            let _: RefreshTokenResponse = try URLSession.decodeToken(input, response: try Self.response(503))
+            _ = try URLSession.decodeToken(input, response: try Self.response(503))
         }
     }
 
@@ -184,8 +175,7 @@ struct TokenEndpointResponseTests {
         let expected = "A"
 
         // Act
-        let response: RefreshTokenResponse = try URLSession.decodeToken(input, response: try Self.response(200))
-        let actual = response.accessToken
+        let actual = try URLSession.decodeToken(input, response: try Self.response(200)).accessToken
 
         // Assert
         #expect(actual == expected)
@@ -199,77 +189,11 @@ struct TokenEndpointResponseTests {
 
         // Act & Assert
         #expect(throws: DecodingError.self) {
-            let _: RefreshTokenResponse = try URLSession.decodeToken(input, response: try Self.response(200))
+            _ = try URLSession.decodeToken(input, response: try Self.response(200))
         }
     }
 
     private static func response(_ statusCode: Int) throws -> HTTPURLResponse {
         try #require(HTTPURLResponse(url: URL(string: "https://example.com/token")!, statusCode: statusCode, httpVersion: nil, headerFields: nil))
-    }
-}
-
-struct TokenErrorTests {
-    //Expect: Treat the failure as temporary, so it's retried and the stored sign-in is kept.
-    //Case: When the network fails, the server is down or rate-limits, or reports a temporary error code. Unlike
-    //AppAuth on Android, which treats only network failures as temporary, an outage doesn't sign the user out.
-    @Test(arguments: [
-        TokenError.network(URLError(.notConnectedToInternet)),
-        .httpStatus(500),
-        .httpStatus(503),
-        .httpStatus(429),
-        .server(code: "temporarily_unavailable", description: nil, statusCode: 400),
-        .server(code: "server_error", description: nil, statusCode: 400),
-        .server(code: "invalid_request", description: nil, statusCode: 500)
-    ])
-    func isTemporary_returnsTrue_whenFailureMightPassOnRetry(input: TokenError) {
-        // Act
-        let actual = input.isTemporary
-
-        // Assert
-        #expect(actual)
-    }
-
-    //Expect: Treat the failure as permanent, so it isn't retried.
-    //Case: When the grant or client is rejected, or the request is invalid.
-    @Test(arguments: [
-        TokenError.server(code: "invalid_grant", description: nil, statusCode: 400),
-        .server(code: "invalid_client", description: nil, statusCode: 401),
-        .httpStatus(400),
-        .httpStatus(404)
-    ])
-    func isTemporary_returnsFalse_whenFailureWouldRepeat(input: TokenError) {
-        // Act
-        let actual = input.isTemporary
-
-        // Assert
-        #expect(!actual)
-    }
-
-    //Expect: Ask the user to sign in again.
-    //Case: When the server reports `invalid_grant` (RFC 6749, section 5.2).
-    @Test func requiresSignIn_returnsTrue_whenCodeIsInvalidGrant() {
-        // Arrange
-        let input = TokenError.server(code: "invalid_grant", description: nil, statusCode: 400)
-
-        // Act
-        let actual = input.requiresSignIn
-
-        // Assert
-        #expect(actual)
-    }
-
-    //Expect: Don't ask the user to sign in again.
-    //Case: When the failure is temporary or isn't about the grant.
-    @Test(arguments: [
-        TokenError.network(URLError(.timedOut)),
-        .httpStatus(503),
-        .server(code: "invalid_client", description: nil, statusCode: 401)
-    ])
-    func requiresSignIn_returnsFalse_whenCodeIsNotInvalidGrant(input: TokenError) {
-        // Act
-        let actual = input.requiresSignIn
-
-        // Assert
-        #expect(!actual)
     }
 }

@@ -105,3 +105,45 @@ extension URLSession {
         return suffixList
     }
 }
+
+/// Extends `URLSession` with requests to an OAuth2 token endpoint.
+extension URLSession {
+    /// Send a request to an OAuth2 token endpoint and decode its response.
+    ///
+    /// - Parameter request: A request built with `URLRequest.token(_:code:pkce:)` or `URLRequest.refreshToken(_:refreshToken:)`.
+    /// - Returns: The successful response.
+    /// - Throws: ``TokenError``, or a `DecodingError` if a 2xx response isn't a valid token response.
+    public func token(_ request: URLRequest) async throws -> TokenResponse {
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await self.data(for: request)
+        } catch let error as URLError {
+            throw TokenError.network(error)
+        }
+        return try Self.decodeToken(data, response: response)
+    }
+
+    /// Decode a token endpoint response, checking for an error response before the status code and the success body.
+    static func decodeToken(_ data: Data, response: URLResponse) throws -> TokenResponse {
+        let statusCode: Int = (response as? HTTPURLResponse)?.statusCode ?? 200
+        if let error: ErrorResponse = try? JSONDecoder().decode(ErrorResponse.self, from: data) {
+            throw TokenError.server(code: error.error, description: error.errorDescription, statusCode: statusCode)
+        }
+        guard (200..<300).contains(statusCode) else {
+            throw TokenError.httpStatus(statusCode)
+        }
+        return try JSONDecoder().decode(TokenResponse.self, from: data)
+    }
+
+    /// RFC 6749 (section 5.2) error response.
+    private struct ErrorResponse: Decodable {
+        let error: String
+        let errorDescription: String?
+
+        enum CodingKeys: String, CodingKey {
+            case error
+            case errorDescription = "error_description"
+        }
+    }
+}
