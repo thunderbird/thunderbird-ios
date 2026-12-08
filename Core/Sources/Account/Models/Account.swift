@@ -260,6 +260,8 @@ extension Account {
 extension Account {
     /// The IMAP client associated with the account.
     ///
+    /// A client that fails to connect or log in isn't kept, so the next access starts with a new one.
+    ///
     /// - Throws: An error if the server protocol mismatches or connection/login fails.
     /// - Returns: An `IMAPClient` instance connected and logged in.
     var imapClient: IMAPClient {
@@ -267,8 +269,15 @@ extension Account {
             if let client: IMAPClient = Self.clients[id] as? IMAPClient {
                 // IMAP Client already exists for account ID; reconnect and return
                 if !client.isConnected {
-                    try await client.connect()
-                    try await client.authenticate()
+                    do {
+                        try await client.connect()
+                        try await client.authenticate()
+                    } catch {
+                        // The client closed its connection. Forget it too, so the next call makes a new client with
+                        // the authorization stored by then; this one keeps the credential it was created with.
+                        Self.clients[id] = nil
+                        throw error
+                    }
                 }
                 return client
             } else {
