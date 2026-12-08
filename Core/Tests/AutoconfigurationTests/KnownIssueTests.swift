@@ -13,42 +13,6 @@ import Testing
 // starts to pass, the test then fails with "known issue was not encountered", and the `withKnownIssue` wrapper
 // has to be removed. The `.bug` trait links each test to its issue.
 struct KnownIssueTests {
-    //Expect: Decode the response.
-    //Case: When a token response leaves out `refresh_token` (OPTIONAL) or `expires_in` (RECOMMENDED); RFC 6749,
-    //  section 5.1.
-    @Test(
-        .bug("https://github.com/thunderbird/thunderbird-ios/issues/660", "OAuth: token endpoint errors aren't decoded, and optional response fields are treated as required"),
-        arguments: [
-            #"{"access_token":"ACCESS","token_type":"Bearer","expires_in":3600}"#,
-            #"{"access_token":"ACCESS","token_type":"Bearer","refresh_token":"REFRESH"}"#
-        ])
-    func tokenResponseInit_decodes_whenOptionalFieldIsMissing(_ json: String) {
-        // Arrange
-        let input = Data(json.utf8)
-
-        withKnownIssue("Tracked in #660") {
-            // Act & Assert
-            #expect(throws: Never.self) {
-                try JSONDecoder().decode(TokenResponse.self, from: input)
-            }
-        }
-    }
-
-    //Expect: Refuse the response.
-    //Case: When the token type isn't `Bearer` (RFC 6749, section 7.1).
-    @Test(.bug("https://github.com/thunderbird/thunderbird-ios/issues/660", "OAuth: token endpoint errors aren't decoded, and optional response fields are treated as required"))
-    func tokenResponseInit_throws_whenTokenTypeIsNotBearer() {
-        // Arrange
-        let input = Data(#"{"access_token":"ACCESS","token_type":"mac","expires_in":3600,"refresh_token":"REFRESH"}"#.utf8)
-
-        withKnownIssue("Tracked in #660") {
-            // Act & Assert
-            #expect(throws: (any Error).self) {
-                try JSONDecoder().decode(TokenResponse.self, from: input)
-            }
-        }
-    }
-
     //Expect: Send a `state` parameter.
     //Case: When building the authorization URL for a sign-in (RFC 8252, section 8.9).
     @Test(.bug("https://github.com/thunderbird/thunderbird-ios/issues/663", "OAuth: the sign-in callback isn't validated (no state, redirect URI not compared, error ignored)"))

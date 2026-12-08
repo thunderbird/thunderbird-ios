@@ -106,7 +106,7 @@ public final class AccountManager {
     public func checkAndRenewExpirations() async {
         for account in allAccounts {
             guard account.authenticationType == .oauth2, account.authorization.isExpired,
-                let refreshToken: String = account.authorization.refreshToken,
+                let refreshToken: String = account.authorization.refreshToken, !refreshToken.isEmpty,
                 let user: String = account.incomingServer?.username
             else {
                 continue
@@ -129,12 +129,14 @@ public final class AccountManager {
 
     /// Requests a new access token from the account's token endpoint, using its refresh token.
     ///
+    /// Only temporary failures (``TokenError/isTemporary``) are retried; a rejected refresh token is thrown at once.
+    ///
     /// - Parameters:
     ///   - authConfig: The authorization configuration for the account.
     ///   - refreshToken: The current refresh token stored for the account.
     ///   - user: The username of the account that is renewing it's token.
-    ///   - retry: The number of times to retry the call if an error is returned. Defaults to 2.
-    /// - Throws: Returns an error if the number of retry attempts are exhausted.
+    ///   - retry: The number of times to retry a temporary failure. Defaults to 2.
+    /// - Throws: ``TokenError``, or a `DecodingError` if the response isn't a valid token response.
     /// - Returns: An Authorization with the new access token, and with the new refresh token if the server issued one.
     private func renewExpiredToken(authConfig: OAuth2.Configuration, refreshToken: String, user: String, retry attempts: Int = 2) async throws -> Authorization {
         do {
@@ -142,13 +144,9 @@ public final class AccountManager {
                 authConfig,
                 refreshToken: refreshToken
             )
-            let data: Data = try await URLSession.shared.data(for: tokenRequest).0
-            let response: RefreshTokenResponse = try JSONDecoder().decode(RefreshTokenResponse.self, from: data)
+            let response: TokenResponse = try await URLSession.shared.token(tokenRequest)
             return Authorization(user: user, response: response, refreshToken: refreshToken)
-        } catch {
-            guard attempts > 0 else {
-                throw error  // Retry attempts exhausted, exit
-            }
+        } catch let error as TokenError where error.isTemporary && attempts > 0 {
             // Retry request, decrementing remaining attempts
             return try await renewExpiredToken(
                 authConfig: authConfig,

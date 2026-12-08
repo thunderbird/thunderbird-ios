@@ -70,7 +70,7 @@ struct AuthorizationTests {
     @Test func authorizationInit_usesNewRefreshToken_whenRefreshResponseIncludesOne() throws {
         // Arrange
         let input = try JSONDecoder().decode(
-            RefreshTokenResponse.self,
+            TokenResponse.self,
             from: Data(#"{"access_token":"ACCESS","token_type":"Bearer","expires_in":3600,"refresh_token":"NEW"}"#.utf8)
         )
         let expected: Authorization = .oauth(
@@ -92,12 +92,33 @@ struct AuthorizationTests {
     @Test func authorizationInit_keepsCurrentRefreshToken_whenRefreshResponseHasNone() throws {
         // Arrange
         let input = try JSONDecoder().decode(
-            RefreshTokenResponse.self,
+            TokenResponse.self,
             from: Data(#"{"access_token":"ACCESS","token_type":"Bearer","expires_in":3600}"#.utf8)
         )
         let expected: Authorization = .oauth(
             user: "user@example.com",
             token: .bearer("ACCESS", testExpirDate.addingTimeInterval(3600)),
+            refresh: .refresh("OLD")
+        )
+
+        // Act
+        let actual = Authorization(user: "user@example.com", response: input, refreshToken: "OLD", date: testExpirDate)
+
+        // Assert
+        #expect(actual == expected)
+    }
+
+    //Expect: Never expire the access token, so it's used until a server rejects it.
+    //Case: When the refresh response has no `expires_in` (RFC 6749, section 5.1: RECOMMENDED).
+    @Test func authorizationInit_neverExpires_whenRefreshResponseHasNoExpiresIn() throws {
+        // Arrange
+        let input = try JSONDecoder().decode(
+            TokenResponse.self,
+            from: Data(#"{"access_token":"ACCESS","token_type":"Bearer"}"#.utf8)
+        )
+        let expected: Authorization = .oauth(
+            user: "user@example.com",
+            token: .bearer("ACCESS", .distantFuture),
             refresh: .refresh("OLD")
         )
 
