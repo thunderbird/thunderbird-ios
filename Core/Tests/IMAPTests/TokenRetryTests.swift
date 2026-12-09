@@ -19,7 +19,7 @@ struct TokenRetryTests {
         let expected = ["token", "token2"]
 
         // Act
-        let actual = try await Self.tokensSent(replies: input)
+        let actual = try await Self.signIn(replies: input).sent
 
         // Assert
         #expect(actual == expected)
@@ -34,7 +34,7 @@ struct TokenRetryTests {
         let expected = ["token", "token2"]
 
         // Act
-        let actual = try await Self.tokensSent(replies: input)
+        let actual = try await Self.signIn(replies: input).sent
 
         // Assert
         #expect(actual == expected)
@@ -49,25 +49,67 @@ struct TokenRetryTests {
         let expected = ["token", "token2"]
 
         // Act
-        let actual = try await Self.tokensSent(replies: input)
+        let actual = try await Self.signIn(replies: input).sent
 
         // Assert
         #expect(actual == expected)
     }
 
-    //Expect: Throw `authenticationFailed` after one retry.
+    //Expect: Throw `authenticationFailed` with the server's text after one retry.
     //Case: When the server rejects the new token too.
     //Source: https://github.com/thunderbird/thunderbird-android/blob/a58f69a1f89b09007544c14d13f48177c2455ecc/mail/protocols/imap/src/test/java/com/fsck/k9/mail/store/imap/RealImapConnectionTest.kt#L490
     @Test func authenticateWith_throwsAuthenticationFailed_whenRetryIsRejected() async throws {
         // Arrange
-        let input: [ScriptedIMAPServer.Reply] = [.reject(challenge: Challenge.status400), .reject(challenge: Challenge.status400), .accept]
+        let input: [ScriptedIMAPServer.Reply] = [.reject(challenge: Challenge.notJSON), .reject(challenge: Challenge.otherNotJSON), .accept]
 
         // Act & Assert
         await #expect {
-            _ = try await Self.tokensSent(replies: input)
+            _ = try await Self.signIn(replies: input)
         } throws: { error in
-            guard case .authenticationFailed = error as? IMAPError else { return false }
-            return true
+            guard case .authenticationFailed(let text, _) = error as? IMAPError else { return false }
+            return text == "SASL authentication failed"
+        }
+    }
+
+    //Expect: Throw `authenticationFailed` with the server's text.
+    //Case: When the server rejects the token with status 401.
+    //Source: https://github.com/thunderbird/thunderbird-android/blob/a58f69a1f89b09007544c14d13f48177c2455ecc/mail/protocols/imap/src/test/java/com/fsck/k9/mail/store/imap/RealImapConnectionTest.kt#L410
+    @Test func authenticateWith_throwsAuthenticationFailed_whenStatusIs401() async throws {
+        // Arrange
+        let input: [ScriptedIMAPServer.Reply] = [.reject(challenge: Challenge.status401), .accept]
+
+        // Act & Assert
+        await #expect {
+            _ = try await Self.signIn(replies: input)
+        } throws: { error in
+            guard case .authenticationFailed(let text, _) = error as? IMAPError else { return false }
+            return text == "SASL authentication failed"
+        }
+    }
+
+    //Expect: End up signed in with the connection open.
+    //Case: When the server accepts the new token.
+    //Source: https://github.com/thunderbird/thunderbird-android/blob/a58f69a1f89b09007544c14d13f48177c2455ecc/mail/protocols/imap/src/test/java/com/fsck/k9/mail/store/imap/RealImapConnectionTest.kt#L428
+    @Test func authenticateWith_staysConnected_whenRetryIsAccepted() async throws {
+        // Arrange
+        let input: [ScriptedIMAPServer.Reply] = [.reject(challenge: Challenge.status400), .accept]
+
+        // Act
+        let actual = try await Self.signIn(replies: input).isConnected
+
+        // Assert
+        #expect(actual)
+    }
+
+    //Expect: Throw the error from getting the new token.
+    //Case: When the server rejects the token, and a new one can't be fetched.
+    @Test func authenticateWith_throwsCredentialError_whenNewTokenCantBeFetched() async throws {
+        // Arrange
+        let input: [ScriptedIMAPServer.Reply] = [.reject(challenge: Challenge.status400), .accept]
+
+        // Act & Assert
+        await #expect(throws: TokenUnavailable.self) {
+            _ = try await Self.signIn(replies: input, newToken: { throw TokenUnavailable() })
         }
     }
 
@@ -80,7 +122,21 @@ struct TokenRetryTests {
         let expected = ["token"]
 
         // Act
-        let actual = try await Self.tokensSent(replies: input, ignoringErrors: true)
+        let actual = try await Self.signIn(replies: input, ignoringErrors: true).sent
+
+        // Assert
+        #expect(actual == expected)
+    }
+
+    //Expect: Send the token once, without retrying.
+    //Case: When the server rejects it and there's no new token, for example because there's no refresh token.
+    @Test func authenticateWith_doesNotRetry_whenNoNewTokenIsAvailable() async throws {
+        // Arrange
+        let input: [ScriptedIMAPServer.Reply] = [.reject(challenge: Challenge.status400), .accept]
+        let expected = ["token"]
+
+        // Act
+        let actual = try await Self.signIn(replies: input, newToken: { "token" }, ignoringErrors: true).sent
 
         // Assert
         #expect(actual == expected)
@@ -94,37 +150,96 @@ struct TokenRetryTests {
         let expected = ["token"]
 
         // Act
-        let actual = try await Self.tokensSent(replies: input)
+        let actual = try await Self.signIn(replies: input).sent
+
+        // Assert
+        #expect(actual == expected)
+    }
+
+    //Expect: Report the token as rejected, without retrying.
+    //Case: When the server rejects it with a status that a new token can't fix.
+    @Test func authenticateWith_invalidatesToken_whenStatusIs401() async throws {
+        // Arrange
+        let input: [ScriptedIMAPServer.Reply] = [.reject(challenge: Challenge.status401), .accept]
+        let expected = ["token"]
+
+        // Act
+        let actual = try await Self.signIn(replies: input, ignoringErrors: true).invalidated
+
+        // Assert
+        #expect(actual == expected)
+    }
+
+    //Expect: Report both tokens as rejected.
+    //Case: When the server rejects the new token too.
+    @Test func authenticateWith_invalidatesBothTokens_whenRetryIsRejected() async throws {
+        // Arrange
+        let input: [ScriptedIMAPServer.Reply] = [.reject(challenge: Challenge.status400), .reject(challenge: Challenge.status400)]
+        let expected = ["token", "token2"]
+
+        // Act
+        let actual = try await Self.signIn(replies: input, ignoringErrors: true).invalidated
+
+        // Assert
+        #expect(actual == expected)
+    }
+
+    //Expect: Report no token as rejected.
+    //Case: When the server accepts the first token.
+    @Test func authenticateWith_invalidatesNothing_whenFirstTokenIsAccepted() async throws {
+        // Arrange
+        let input: [ScriptedIMAPServer.Reply] = [.accept]
+        let expected: [String] = []
+
+        // Act
+        let actual = try await Self.signIn(replies: input).invalidated
 
         // Assert
         #expect(actual == expected)
     }
 
     /// Sign in to a ``ScriptedIMAPServer`` that answers each `AUTHENTICATE` with the next of `replies`, offering
-    /// `token` first and `token2` once a token is rejected. Returns the tokens the server received, in order.
-    private static func tokensSent(replies: [ScriptedIMAPServer.Reply], ignoringErrors: Bool = false) async throws -> [String] {
+    /// `token` first and `newToken` once a token has been invalidated.
+    ///
+    /// The token follows the number of invalidations, as thunderbird-android's `TestTokenProvider` does.
+    ///
+    /// - Returns: The tokens the server received and the tokens the client invalidated, each in order, and whether
+    ///   the client was still connected at the end.
+    private static func signIn(
+        replies: [ScriptedIMAPServer.Reply],
+        newToken: () throws -> String = { "token2" },
+        ignoringErrors: Bool = false
+    ) async throws -> (sent: [String], invalidated: [String], isConnected: Bool) {
         let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
         let script = ScriptedIMAPServer.Script(replies: replies)
         let listener: Channel = try await ScriptedIMAPServer.listen(on: group, script: script)
         let client = IMAPClient(Server(.none, hostname: "127.0.0.1", port: listener.localAddress!.port!), logger: nil)
+        let invalidated = Mutex<[String]>([])
         var failure: Error?
         do {
             try await client.connect()
-            try await client.authenticate { rejected in
-                .xoauth2("user@example.com", token: rejected == nil ? "token" : "token2")
+            try await client.authenticate {
+                try .xoauth2("user@example.com", token: invalidated.withLock { $0.isEmpty } ? "token" : newToken())
+            } invalidate: { rejected in
+                guard case .xoauth2(_, let token) = rejected else { return }
+                invalidated.withLock { $0.append(token) }
             }
         } catch {
             failure = error
         }
+        let isConnected: Bool = client.isConnected
         try? client.disconnect()
         try await listener.close()
         try await group.shutdownGracefully()
         if let failure, !ignoringErrors {
             throw failure  // Otherwise the test checks what was sent, not how it ended
         }
-        return script.tokens
+        return (script.tokens, invalidated.withLock { $0 }, isConnected)
     }
 }
+
+/// Thrown by a test's token source when it can't produce a new token, as a failed refresh would.
+private struct TokenUnavailable: Error {}
 
 struct SuggestsNewTokenTests {
     //Expect: Suggest a new token.
@@ -163,6 +278,9 @@ private enum Challenge {
     static let status401: String = encode(#"{"status":"401","schemes":"bearer mac","scope":"https://mail.google.com/"}"#)
     static let missingStatus: String = encode(#"{"schemes":"bearer mac","scope":"https://mail.google.com/"}"#)
     static let invalidJSON: String = encode(#"{"status":"401","schemes":"bearer mac","scope":"https://mail.google.com/""#)
+    /// The arbitrary challenges in thunderbird-android's "with old token throws exception if retry fails" test.
+    static let notJSON: String = encode("r3j3krj3irj3oir3ojo")
+    static let otherNotJSON: String = encode("433ba3a3a")
 
     private static func encode(_ string: String) -> String { Data(string.utf8).base64EncodedString() }
 }

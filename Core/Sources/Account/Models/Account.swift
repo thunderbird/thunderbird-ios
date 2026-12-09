@@ -261,8 +261,9 @@ extension Account {
     /// The IMAP client associated with the account.
     ///
     /// Every sign-in, on a new client or when an existing one reconnects, takes its credential from
-    /// ``AuthorizationProvider``, so it uses a token that is still valid. A token the server rejects is refreshed and
-    /// tried once more (see `IMAPClient.authenticate(with:)`).
+    /// ``AuthorizationProvider``, so it uses a token that is still valid. A token the server rejects is reported to
+    /// the provider, so the next sign-in gets a new one, and may be refreshed and tried once more (see
+    /// `IMAPClient.authenticate(with:invalidate:)`).
     ///
     /// A client that fails to connect or log in isn't kept, so the next access starts with a new one.
     ///
@@ -275,7 +276,7 @@ extension Account {
                 if !client.isConnected {
                     do {
                         try await client.connect()
-                        try await client.authenticate(with: imapAuthentication)
+                        try await client.authenticate(with: imapAuthentication, invalidate: invalidate)
                     } catch {
                         // The client closed its connection. Forget it too, so the next call starts with a new one.
                         Self.clients[id] = nil
@@ -290,27 +291,30 @@ extension Account {
                 }
                 let client: IMAPClient = IMAPClient(try IMAP.Server(incomingServer, authorization: authorization))
                 try await client.connect()
-                try await client.authenticate(with: imapAuthentication)
+                try await client.authenticate(with: imapAuthentication, invalidate: invalidate)
                 Self.clients[id] = client  // Donate to shared pool
                 return client
             }
         }
     }
 
-    /// The IMAP credential to sign in with, from ``AuthorizationProvider``; refreshed when `rejected` is the token
-    /// the server just turned down.
+    /// The IMAP credential to sign in with, from ``AuthorizationProvider``.
     ///
     /// - Throws: ``IMAPError/authenticationCredentialNotFound`` if the account has no credential, or an error from
-    ///   ``AuthorizationProvider/authorization(for:rejected:)``.
-    func imapAuthentication(rejected: IMAP.Authentication?) async throws -> IMAP.Authentication {
-        let authorization: Authorization = try await AuthorizationProvider.shared.authorization(
-            for: self,
-            rejected: rejected?.oauthToken
-        )
+    ///   ``AuthorizationProvider/authorization(for:)``.
+    func imapAuthentication() async throws -> IMAP.Authentication {
+        let authorization: Authorization = try await AuthorizationProvider.shared.authorization(for: self)
         guard let authentication: IMAP.Authentication = IMAP.Authentication(authorization: authorization) else {
             throw IMAPError.authenticationCredentialNotFound
         }
         return authentication
+    }
+
+    /// Tell ``AuthorizationProvider`` that a server rejected this credential's OAuth token, so the next sign-in
+    /// refreshes it. Does nothing for a password.
+    func invalidate(_ rejected: IMAP.Authentication) async {
+        guard let token: String = rejected.oauthToken else { return }
+        await AuthorizationProvider.shared.invalidate(token, for: self)
     }
 
     /// The JMAP client associated with the account.

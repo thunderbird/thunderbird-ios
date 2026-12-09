@@ -87,7 +87,7 @@ struct OAuthButton: View {
             let request: URLRequest = try URLRequest.token(authConfig, code: code, pkce: pkce)
             let response: TokenResponse = try await URLSession.shared.token(request)
             let token: Token = .bearer(response.accessToken, response.expiration())
-            // An empty refresh token means none was issued; `AccountManager` skips refreshing it.
+            // An empty refresh token means none was issued; `AuthorizationProvider` skips refreshing it.
             let refreshToken: Token = .refresh(response.refreshToken ?? "")
             account.authorization = .oauth(user: emailAddress.value, token: token, refresh: refreshToken)
         } catch {

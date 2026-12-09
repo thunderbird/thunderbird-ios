@@ -130,31 +130,52 @@ public class IMAPClient {
         }
     }
 
-    /// Authenticate with connected IMAP ``Server`` using credentials from `credential`, asking it for a new OAuth token
-    /// and trying once more if the server rejects the first one.
+    /// Authenticate with connected IMAP ``Server`` using a credential from `credential`, and report an OAuth token the
+    /// server rejects to `invalidate`, trying once more with a new token when that might help.
     ///
-    /// `credential` is called with `nil` for the first attempt. If the server rejects an `OAUTHBEARER` or `XOAUTH2`
-    /// token in a way that ``IMAPError/suggestsNewToken`` says a new token could fix, it is called again with the
-    /// rejected credential, and the client signs in with what it returns, reconnecting first if the connection closed.
+    /// Whenever the server rejects an `OAUTHBEARER` or `XOAUTH2` token, `invalidate` is called with it, whether or not
+    /// the client tries again, so that the next sign-in anywhere gets a new token. If ``IMAPError/suggestsNewToken``
+    /// says a new token could fix the rejection, the client then calls `credential` again and signs in with what it
+    /// returns, reconnecting first if the connection closed. If that is the rejected credential again, for example
+    /// because there is no refresh token, the rejection is thrown without signing in a second time.
+    ///
     /// A connection can outlive its token, and the server is the only one that knows when it has stopped accepting it:
     /// "The client MAY request a new access token and retry the protected resource request"
-    /// ([RFC 6750, section 3.1](https://www.rfc-editor.org/rfc/rfc6750#section-3.1)). thunderbird-android retries the
-    /// same way, once.
+    /// ([RFC 6750, section 3.1](https://www.rfc-editor.org/rfc/rfc6750#section-3.1)). thunderbird-android works the
+    /// same way: `RealImapConnection.authWithOAuthToken` calls `OAuth2TokenProvider.invalidateToken()` after every
+    /// rejection, and retries once.
     ///
-    /// - Parameter credential: Returns the credential to sign in with; its argument is the credential the server
-    ///   just rejected, or `nil` on the first attempt. Return a new token for a rejected one.
-    /// - Throws: Whatever ``authenticate(_:)`` throws for the last attempt, or what `credential` throws.
-    public func authenticate(with credential: (_ rejected: Authentication?) async throws -> Authentication) async throws {
-        let authentication: Authentication = try await credential(nil)
+    /// - Parameters:
+    ///   - credential: Returns the credential to sign in with. After `invalidate`, it should return a new token.
+    ///   - invalidate: Records that the server rejected this OAuth credential.
+    /// - Throws: Whatever ``authenticate(_:)`` or ``connect()`` throws for the last attempt, or what `credential`
+    ///   throws.
+    public func authenticate(
+        with credential: () async throws -> Authentication,
+        invalidate: (_ rejected: Authentication) async -> Void
+    ) async throws {
+        let authentication: Authentication = try await credential()
         do {
             try await authenticate(authentication)
-        } catch let error as IMAPError where authentication.isOAuth && error.suggestsNewToken {
+        } catch let error as IMAPError where authentication.isOAuth && error.isRejection {
+            await invalidate(authentication)
+            guard error.suggestsNewToken else {
+                throw error
+            }
             logger?.info("Token rejected; retrying with a new token…")
-            let retry: Authentication = try await credential(authentication)
+            let retry: Authentication = try await credential()
+            guard retry != authentication else {
+                throw error  // No new token to try, for example because there's no refresh token
+            }
             if !isConnected {
                 try await connect()
             }
-            try await authenticate(retry)
+            do {
+                try await authenticate(retry)
+            } catch let error as IMAPError where error.isRejection {
+                await invalidate(retry)  // As thunderbird-android does, so the next sign-in doesn't reuse it
+                throw error
+            }
         }
     }
 

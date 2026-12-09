@@ -39,23 +39,23 @@ public actor AuthorizationProvider {
 
     /// The credential to sign in to `account` with.
     ///
-    /// Returns the stored credential unless it is an OAuth token that expires within ``refreshMargin``, or is the
-    /// token in `rejected`. Such a token is refreshed, stored in the keychain and returned, along with the new refresh
-    /// token if the server issued one. A credential that isn't OAuth, or an OAuth credential without a refresh token,
-    /// is returned as stored.
+    /// Returns the stored credential unless it is an OAuth token that expires within ``refreshMargin``, or that a
+    /// server rejected (see ``invalidate(_:for:)``). Such a token is refreshed, stored in the keychain and returned,
+    /// along with the new refresh token if the server issued one. A credential that isn't OAuth, or an OAuth credential
+    /// without a refresh token, is returned as stored.
     ///
-    /// - Parameters:
-    ///   - account: The account to sign in to.
-    ///   - rejected: The access token a server just rejected, if any. It is refreshed even if it hasn't expired,
-    ///     unless the stored token has already changed, for example because another connection refreshed it.
+    /// The credential can change while the refresh request is out: the user can sign out, delete the account or sign
+    /// in again. A refresh only replaces the credential it started from, so it doesn't sign a user back in, leave a
+    /// deleted account's tokens in the keychain, or overwrite newer tokens. When the stored credential has changed,
+    /// that one is returned instead.
+    ///
+    /// - Parameter account: The account to sign in to.
     /// - Throws: An error from looking up the account's OAuth configuration, ``TokenError``, or a `DecodingError`
     ///   if the token endpoint's response isn't a valid token response.
-    public func authorization(for account: Account, rejected: String? = nil) async throws -> Authorization {
+    public func authorization(for account: Account) async throws -> Authorization {
         try await authorization(
             id: account.id,
-            stored: account.authorization,
-            user: account.incomingServer?.username,
-            rejected: rejected,
+            load: { account.authorization },
             configuration: {
                 guard let configuration: OAuth2.Configuration = try await account.authConfig else {
                     throw URLError(.unsupportedURL)
@@ -69,27 +69,47 @@ public actor AuthorizationProvider {
         )
     }
 
-    /// ``authorization(for:rejected:)`` with its account's storage passed in, so tests can run it without a keychain.
+    /// Record that a server rejected `token`, so that the next ``authorization(for:)`` for `account` refreshes it even
+    /// if it hasn't expired.
+    ///
+    /// Only the rejected token is refreshed: if the stored token has changed by then, for example because another
+    /// connection already refreshed it, the stored one is returned as is. The record is kept until a refresh succeeds,
+    /// so a refresh that fails is tried again on the next request.
+    ///
+    /// thunderbird-android does the same in `RealOAuth2TokenProvider.invalidateToken`, which its IMAP connection calls
+    /// whenever a server rejects a token.
+    ///
+    /// - Parameters:
+    ///   - token: The access token a server rejected.
+    ///   - account: The account it belongs to.
+    public func invalidate(_ token: String, for account: Account) {
+        invalidate(token, id: account.id)
+    }
+
+    /// ``invalidate(_:for:)`` by account identifier, for tests.
+    func invalidate(_ token: String, id: UUID) {
+        rejected[id] = token
+    }
+
+    /// ``authorization(for:)`` with its account's storage passed in, so tests can run it without a keychain.
     ///
     /// - Parameters:
     ///   - id: Identifies the account, so that concurrent requests for it share a refresh.
-    ///   - stored: The account's stored credential.
-    ///   - user: The user name to sign in as; `nil` keeps the stored credential's user.
-    ///   - rejected: The access token a server just rejected, if any.
+    ///   - load: Reads the account's stored credential: once to decide whether to refresh, and again when a refresh
+    ///     comes back, to check that it hasn't changed in the meantime. A refreshed credential keeps its user.
     ///   - configuration: Looks up the account's OAuth configuration; only called to refresh.
     ///   - save: Stores a refreshed credential.
     func authorization(
         id: UUID,
-        stored: Authorization,
-        user: String?,
-        rejected: String?,
+        load: @escaping @Sendable () -> Authorization,
         configuration: @escaping @Sendable () async throws -> OAuth2.Configuration,
         save: @escaping @Sendable (Authorization) -> Void
     ) async throws -> Authorization {
-        guard case .oauth(let storedUser, let token, let refreshToken) = stored, !refreshToken.value.isEmpty else {
+        let stored: Authorization = load()
+        guard case .oauth(let user, let token, let refreshToken) = stored, !refreshToken.value.isEmpty else {
             return stored  // Nothing to refresh
         }
-        let isRejected: Bool = rejected != nil && rejected == token.value
+        let isRejected: Bool = rejected[id] == token.value
         let expiresSoon: Bool = token.tokenExpiration.map { $0 <= now().addingTimeInterval(Self.refreshMargin) } ?? true
         guard isRejected || expiresSoon else {
             return stored
@@ -104,22 +124,32 @@ public actor AuthorizationProvider {
                 refreshToken: refreshToken.value
             )
             let authorization: Authorization = Authorization(
-                user: user ?? storedUser,
+                user: user,  // The email address, as stored; not the server's username, which may be empty
                 response: response,
                 refreshToken: refreshToken.value,
                 date: now()
             )
+            // Signed out, deleted or signed in again during the request: keep that, and don't write over it
+            let current: Authorization = load()
+            guard current.refreshToken == refreshToken.value else {
+                return current
+            }
             save(authorization)
             return authorization
         }
         refreshes[id] = refreshing
         defer { refreshes[id] = nil }
-        return try await refreshing.value
+        let authorization: Authorization = try await refreshing.value
+        if rejected[id] == token.value {
+            rejected[id] = nil  // Replaced; a failed refresh keeps it, so the next request tries again
+        }
+        return authorization
     }
 
     private let now: @Sendable () -> Date
     private let refresh: Refresh
     private var refreshes: [UUID: Task<Authorization, Error>] = [:]
+    private var rejected: [UUID: String] = [:]  // Access token a server rejected, by account; see `invalidate`
 
     /// Send a refresh request, retrying only temporary failures (``TokenError/isTemporary``); a rejected refresh
     /// token is thrown at once.

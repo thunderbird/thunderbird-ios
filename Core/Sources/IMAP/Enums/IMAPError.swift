@@ -54,6 +54,15 @@ public enum IMAPError: Error, CustomStringConvertible, Equatable {
         }
     }
 
+    /// Whether the server rejected the credential (``authenticationFailed(_:failure:)``), as opposed to the sign-in
+    /// failing for some other reason, such as a timeout or a protocol error.
+    var isRejection: Bool {
+        guard case .authenticationFailed = self else {
+            return false
+        }
+        return true
+    }
+
     /// Whether signing in again with a new OAuth token might succeed where this token was rejected.
     ///
     /// `true` for ``authenticationFailed(_:failure:)`` unless the server's error result names a `status` other than
