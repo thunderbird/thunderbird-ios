@@ -56,11 +56,11 @@ extension Account {
                         guard let incomingServer: Server = account.incomingServer else {
                             throw IMAPError.serverProtocolMismatch
                         }
-                        let client: IMAPClient = IMAPClient(try IMAP.Server(incomingServer, authorization: authorization))
+                        let client: IMAPClient = IMAPClient(try IMAP.Server(incomingServer, authorization: account.authorization))
                         try await client.connect()
                         continuation.yield(.success(description))
                         description = "IMAP AUTHENTICATE"
-                        try await client.authenticate()
+                        try await client.authenticate(with: account.imapAuthentication, invalidate: account.invalidate)
                         continuation.yield(.success(description))
                         for capability in client.capabilities {
                             try await Task.sleep(for: duration)  // Just for drama
@@ -71,7 +71,9 @@ extension Account {
                         guard let outgoingServer: Server = account.outgoingServer else {
                             throw SMTPError.serverProtocolMismatch
                         }
-                        let _: SMTPClient = SMTPClient(try SMTP.Server(outgoingServer, authorization: authorization))
+                        // The stored credential, not one from `AuthorizationProvider`: SMTP takes only a password so
+                        // far, and `SMTP.Server` throws for an OAuth2 server before any token would be used.
+                        let _: SMTPClient = SMTPClient(try SMTP.Server(outgoingServer, authorization: account.authorization))
                         continuation.yield(.success(description))
                     } catch {
                         continuation.yield(.failure(description, error: error))
@@ -81,6 +83,7 @@ extension Account {
                         guard let server: Server = account.servers.first else {
                             throw JMAPError.serverProtocolMismatch
                         }
+                        let authorization: Authorization = try await AuthorizationProvider.shared.authorization(for: account)
                         let client: JMAPClient = try await .session(try JMAP.Server(server, authorization: authorization))
                         guard let session: Session = client.session else {
                             throw JMAPError.sessionNotFound

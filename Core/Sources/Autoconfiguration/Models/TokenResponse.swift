@@ -8,7 +8,7 @@ import Foundation
 /// (`access_token`, `expires_in`, `refresh_token`).
 ///
 /// `access_token` and `token_type` are required; the value of `token_type` isn't checked, as in AppAuth on Android.
-public struct TokenResponse: Decodable {
+public struct TokenResponse: Decodable, Sendable {
     /// Bearer token used to authenticate to the mail server.
     public let accessToken: String
     /// Access token lifetime in seconds, or `nil` if the server didn't say; see ``expiration(from:)``.

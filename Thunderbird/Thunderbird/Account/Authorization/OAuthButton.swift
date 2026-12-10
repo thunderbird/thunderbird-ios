@@ -87,7 +87,7 @@ struct OAuthButton: View {
             let request: URLRequest = try URLRequest.token(authConfig, code: code, pkce: pkce)
             let response: TokenResponse = try await URLSession.shared.token(request)
             let token: Token = .bearer(response.accessToken, response.expiration())
-            // An empty refresh token means none was issued; `AccountManager` skips refreshing it.
+            // An empty refresh token means none was issued; `AuthorizationProvider` skips refreshing it.
             let refreshToken: Token = .refresh(response.refreshToken ?? "")
             account.authorization = .oauth(user: emailAddress.value, token: token, refresh: refreshToken)
         } catch {
@@ -136,9 +136,9 @@ struct OAuthButton: View {
 private extension Account {
     /// Whether the account has an OAuth2 token, and whether it has expired.
     enum OAuthStatus {
-        /// The account has an unexpired OAuth2 token.
+        /// The account has an unexpired OAuth2 access token, or a refresh token to get a new one with.
         case validToken
-        /// The account's OAuth2 token has expired.
+        /// The account's OAuth2 access token has expired, and there's no refresh token to replace it.
         case expiredToken
         /// The account has no OAuth2 authorization.
         case emptyToken
@@ -156,7 +156,7 @@ private extension Account {
     /// The account's OAuth2 token status. Accounts with any other kind of authorization are `emptyToken`.
     var oauthStatus: OAuthStatus {
         switch authorization {
-        case .oauth: authorization.isExpired ? .expiredToken : .validToken
+        case .oauth: authorization.isExpired && (authorization.refreshToken ?? "").isEmpty ? .expiredToken : .validToken
         default: .emptyToken
         }
     }
