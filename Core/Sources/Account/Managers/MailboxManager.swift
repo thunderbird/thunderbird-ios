@@ -43,7 +43,7 @@ public final class MailboxManager {
         mailboxes.filter({ $0.id == id }).first
     }
 
-    /// Fetch all emails in the specified mailbox.
+    /// Fetch the newest emails in the specified mailbox, up to ``Account/visibleLimit``.
     ///
     /// - Parameter mailbox: The mailbox for which emails will be fetched.
     /// - Returns: An array of emails returned by the service, or an empty array if there is an error.
