@@ -64,7 +64,7 @@ extension OAuth2.Configuration: @retroactive CaseIterable {
             scope: [
                 "https://mail.google.com/"
             ],
-            clientID: "769997220831-n207vus74snfmeoeagphatkrco9ckb7s.apps.googleusercontent.com",
+            clientID: "560629489500-ai4mhbcneftre3976n5k1abgr5jb3h5d.apps.googleusercontent.com",
             hosts: [
                 "googlemail.com",
                 "google.com",
