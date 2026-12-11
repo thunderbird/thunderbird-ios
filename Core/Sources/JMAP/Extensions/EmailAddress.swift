@@ -10,7 +10,7 @@ extension EmailAddress: Codable {
     public var email: String { value }
     public var name: String? { label }
 
-    // MARK: Codable
+    /// Required for `Codable` conformance.
     public func encode(to encoder: any Encoder) throws {
         var container: KeyedEncodingContainer = encoder.container(keyedBy: Key.self)
         try container.encode(value, forKey: .email)
@@ -36,6 +36,9 @@ extension EmailAddress: Codable {
 extension EmailAddress.Group: Codable {
     public var name: String? { label }
 
+    /// Returns a simplified address representation when possible.
+    ///
+    /// If the group has no name and contains a single address, the single address is returned; otherwise, the group is returned.
     func erased() -> EmailAddressProtocol {
         guard name == nil && addresses.count == 1 else {
             return self as EmailAddressProtocol
@@ -43,13 +46,17 @@ extension EmailAddress.Group: Codable {
         return addresses[0] as EmailAddressProtocol  // Single address can be losslessly unwrapped
     }
 
-    // MARK: Codable
+    /// Required for `Codable` conformance.
+    /// Encodes the group using JMAP keys `name` and `members`.
+    /// - Parameter encoder: The encoder to write to.
     public func encode(to encoder: any Encoder) throws {
         var container: KeyedEncodingContainer = encoder.container(keyedBy: Key.self)
         try container.encode(addresses, forKey: .addresses)
         try container.encodeIfPresent(name, forKey: .name)
     }
 
+    /// Decodes a group from JMAP keyed object.
+    /// - Parameter decoder: The decoder providing the group.
     public init(from decoder: any Decoder) throws {
         let container: KeyedDecodingContainer = try decoder.container(keyedBy: Key.self)
         let name: String? = try container.decodeIfPresent(String.self, forKey: .name)
@@ -73,6 +80,7 @@ extension [EmailAddress.Group] {
     }
 }
 
+/// Coding keys used for JMAP address and group encoding/decoding.
 private enum Key: CodingKey {
     case addresses, email, name
 }

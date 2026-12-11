@@ -2,8 +2,10 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-/// Capabilities are a component of the JMAP ``Session`` object, part of [JMAP core.](https://jmap.io/spec/rfc8620/#section-2)
+/// Capabilities are a component of the JMAP ``Session`` object.
+/// [JMAP core.](https://jmap.io/spec/rfc8620/#section-2)
 public struct Capability: Decodable, Sendable {
+    /// Well-known capability identifiers (URNs) used in the Session `capabilities` map.
     public enum Key: String, CaseIterable, Codable, CustomStringConvertible, Identifiable, Sendable {
         case calendars = "urn:ietf:params:jmap:calendars"
         case contacts = "urn:ietf:params:jmap:contacts"
@@ -11,22 +13,23 @@ public struct Capability: Decodable, Sendable {
         case mail = "urn:ietf:params:jmap:mail"
         case submission = "urn:ietf:params:jmap:submission"
 
-        // MARK: CustomStringConvertible
+        /// Required for `CustomStringConvertible` conformance.
         public var description: String { rawValue.components(separatedBy: ":").last! }
 
-        // MARK: Identifiable
+        /// Required for `Identifiable` conformance.
         public var id: String { rawValue }
     }
 
+    /// Sort options supported by the server for email queries.
     public enum SortOption: String, CaseIterable, Codable, CustomStringConvertible, Identifiable, Sendable {
         case received = "receivedAt"
         case from, to, subject, size
         case spamScore = "header.x-spam-score"
 
-        // MARK: CustomStringConvertible
+        /// Required for `CustomStringConvertible` conformance.
         public var description: String { rawValue }
 
-        // MARK: Identifiable
+        /// Required for `Identifiable` conformance.
         public var id: String { rawValue }
     }
 

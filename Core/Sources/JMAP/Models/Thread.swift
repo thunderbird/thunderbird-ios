@@ -4,11 +4,12 @@
 
 import Foundation
 
-/// Threads group replies to an ``Email`` message , part of [JMAP mail.](https://jmap.io/spec/rfc8621/#section-3)
+/// Threads group replies to an ``Email`` message .
+/// [JMAP mail.](https://jmap.io/spec/rfc8621/#section-3)
 public struct Thread: Decodable, Identifiable {
     public let emailIDs: [String]
 
-    // MARK: Decodable
+    /// Required for `Decodable` conformance.
     public init(from decoder: any Decoder) throws {
         let container: KeyedDecodingContainer<Key> = try decoder.container(keyedBy: Key.self)
         emailIDs = try container.decode([String].self, forKey: .emailIds)
@@ -19,14 +20,22 @@ public struct Thread: Decodable, Identifiable {
         case emailIds, id
     }
 
-    // MARK: Identifiable
+    /// Required for `Identifiable` conformance.
     public let id: String
 }
 
+/// Extends `Thread` with additional constructors.
 extension Thread {
     struct GetMethod: Method {
         let ids: [String]
 
+        /// Initializes a new `Thread`.
+        /// https://jmap.io/spec/rfc8620/#section-3.3
+        ///
+        /// - Parameters:
+        ///   - accountID: The id of the account to use.
+        ///   - ids: The id's of the objects to return.
+        ///   - id: The optional ID of the request.
         init(_ accountID: String, ids: [String], id: UUID = UUID()) throws {
             guard !accountID.isEmpty else {
                 throw MethodError.accountNotFound
@@ -56,5 +65,6 @@ extension Thread {
         }
     }
 
+    /// The JMAP method prefix for Thread methods.
     static let prefix: String = "Thread/"
 }

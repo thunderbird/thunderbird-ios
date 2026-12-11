@@ -35,7 +35,7 @@ public enum SetError: String, CaseIterable, CustomStringConvertible, Error, Iden
         }
     }
 
-    // MARK: CustomStringConvertible
+    /// Required for `CustomStringConvertible` conformance.
     public var description: String {
         switch self {
         case .forbidden: "Forbidden"
@@ -53,6 +53,6 @@ public enum SetError: String, CaseIterable, CustomStringConvertible, Error, Iden
         }
     }
 
-    // MARK: Identifiable
+    /// Required for `Identifiable` conformance.
     public var id: String { rawValue }
 }

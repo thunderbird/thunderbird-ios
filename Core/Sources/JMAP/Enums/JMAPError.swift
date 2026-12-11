@@ -23,7 +23,7 @@ public enum JMAPError: Error, CustomStringConvertible, Equatable {
         }
     }
 
-    // MARK: CustomStringConvertible
+    /// Required for `CustomStringConvertible` conformance.
     public var description: String {
         switch self {
         case .method(let error): "Method error: \(error)"
@@ -33,7 +33,7 @@ public enum JMAPError: Error, CustomStringConvertible, Equatable {
         }
     }
 
-    // MARK: Equatable
+    /// Required for `Equatable` conformance.
     public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.description == rhs.description
     }

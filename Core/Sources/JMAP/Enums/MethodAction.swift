@@ -8,7 +8,7 @@ public enum MethodAction: CustomStringConvertible {
     case update([String: Any])
     case destroy([String])
 
-    // MARK: CustomStringConvertible
+    /// Required for `CustomStringConvertible` conformance.
     public var description: String {
         switch self {
         case .create: "create"

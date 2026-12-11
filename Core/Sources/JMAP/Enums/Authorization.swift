@@ -8,8 +8,10 @@ public enum Authorization: CustomStringConvertible, Equatable, Sendable {
     case basic(_ user: String, _ password: String)
     case bearer(_ token: String)
 
+    /// Convenience empty bearer token used as a placeholder.
     public static var empty: Self { .bearer("") }
 
+    /// The textual scheme label used in the `Authorization` header.
     public var label: String {
         switch self {
         case .basic: "basic"
@@ -17,6 +19,7 @@ public enum Authorization: CustomStringConvertible, Equatable, Sendable {
         }
     }
 
+    /// Indicates whether the authorization carries usable credentials.
     public var isEmpty: Bool {
         switch self {
         case .basic: token == "Og=="
@@ -24,6 +27,7 @@ public enum Authorization: CustomStringConvertible, Equatable, Sendable {
         }
     }
 
+    /// The encoded token value used in the `Authorization` header.
     var token: String {
         switch self {
         case .basic(let user, let password): "\(user):\(password)".base64Encoded()
@@ -31,15 +35,16 @@ public enum Authorization: CustomStringConvertible, Equatable, Sendable {
         }
     }
 
-    // MARK: CustomStringConvertible
+    /// Required for `CustomStringConvertible` conformance.
     public var description: String { "\(label.capitalized) \(token)" }
 
-    // MARK: Equatable
+    /// Required for `Equatable` conformance.
     public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.description == rhs.description
     }
 }
 
+/// Extends `String` encoding functions.
 extension String {
     func base64Encoded() -> Self {
         data(using: .utf8)!.base64EncodedString()

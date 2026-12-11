@@ -12,7 +12,7 @@ public enum MethodError: String, CaseIterable, CustomStringConvertible, Decodabl
     case serverFail, serverPartialFail, serverUnavailable
     case unknownMethod
 
-    // MARK: CustomStringConvertible
+    /// Required for `CustomStringConvertible` conformance.
     public var description: String {
         switch self {
         case .accountNotFound: "Account not found"
@@ -27,7 +27,7 @@ public enum MethodError: String, CaseIterable, CustomStringConvertible, Decodabl
         }
     }
 
-    // MARK: Decodable
+    /// Required for `Decodable` conformance.
     public init(from decoder: any Decoder) throws {
         var container: UnkeyedDecodingContainer = try decoder.unkeyedContainer()
         let _: String = try container.decode(String.self)  // Skip iterable container pointer to next index
@@ -38,6 +38,6 @@ public enum MethodError: String, CaseIterable, CustomStringConvertible, Decodabl
         self = error
     }
 
-    // MARK: Identifiable
+    /// Required for `Identifiable` conformance.
     public var id: String { rawValue }
 }

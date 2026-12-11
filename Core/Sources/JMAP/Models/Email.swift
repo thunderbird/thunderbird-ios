@@ -18,7 +18,7 @@ public struct Email: Decodable, Equatable, Hashable, Identifiable, Sendable {
         case junk = "$junk"
         case notjunk = "$notjunk"
 
-        // MARK: CaseIterable
+        /// Required for `CaseIterable` conformance.
         public static let allCases: [Self] = [
             .draft,
             .seen,
@@ -26,7 +26,7 @@ public struct Email: Decodable, Equatable, Hashable, Identifiable, Sendable {
             .answered
         ]
 
-        // MARK: CustomStringConvertible
+        /// Required for `CustomStringConvertible` conformance.
         public var description: String { rawValue }
     }
 
@@ -44,6 +44,21 @@ public struct Email: Decodable, Equatable, Hashable, Identifiable, Sendable {
         public let location: String?
         public let subParts: [Self]?
 
+        /// Creates a body part with the given metadata.
+        ///
+        /// - Parameters:
+        ///   - partID: The part identifier within the message, if present.
+        ///   - blobID: The blob identifier, if present.
+        ///   - size: Size in bytes (clamped to non-negative).
+        ///   - headers: Optional raw headers for the part.
+        ///   - name: Suggested filename for attachments.
+        ///   - type: Media type of the part (e.g., `text/plain`).
+        ///   - charset: Character set of the part, if applicable.
+        ///   - disposition: Content disposition, if any.
+        ///   - cid: Content-ID for inline resources.
+        ///   - language: Language tags for the part.
+        ///   - location: Content location.
+        ///   - subParts: Nested child parts.
         init(
             partID: String? = nil,
             blobID: String? = nil,
@@ -72,7 +87,7 @@ public struct Email: Decodable, Equatable, Hashable, Identifiable, Sendable {
             self.subParts = subParts
         }
 
-        // MARK: Equatable
+        /// Required for `Equatable` conformance.
         public static func == (lhs: Self, rhs: Self) -> Bool {
             lhs.partID == rhs.partID && lhs.size == rhs.size && lhs.type == rhs.type
         }
@@ -159,7 +174,7 @@ public struct Email: Decodable, Equatable, Hashable, Identifiable, Sendable {
         self.id = id
     }
 
-    // MARK: Decodable
+    /// Required for `Decodable` conformance.
     public init(from decoder: any Decoder) throws {
         let container: KeyedDecodingContainer<Key> = try decoder.container(keyedBy: Key.self)
         id = try container.decode(String.self, forKey: .id)
@@ -192,17 +207,17 @@ public struct Email: Decodable, Equatable, Hashable, Identifiable, Sendable {
         case blobId, threadId, mailboxIds, keywords, size, receivedAt, sentAt, messageId, inReplyTo, references, sender, from, replyTo, to, cc, bcc, subject, bodyStructure, textBody, htmlBody, attachments, hasAttachment, preview, id
     }
 
-    // MARK: Equatable
+    /// Required for `Equatable` conformance.
     public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.id == rhs.id
     }
 
-    // MARK: Hashable
+    /// Required for `Hashable` conformance.
     public func hash(into hasher: inout Hasher) {
         hasher.combine(id)
     }
 
-    // MARK: Identifiable
+    /// Required for `Identifiable` conformance.
     public let id: String
 }
 

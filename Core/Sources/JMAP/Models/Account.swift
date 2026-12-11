@@ -2,7 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
-/// Accounts are a component of the JMAP ``Session`` object, part of [JMAP core.](https://jmap.io/spec/rfc8620/#section-2)
+/// Accounts are a component of the JMAP ``Session`` object.
+/// [JMAP core.](https://jmap.io/spec/rfc8620/#section-2)
 public struct Account: CustomStringConvertible, Decodable, Sendable {
     public let name: String
     public let capabilities: [Capability.Key: Capability]
@@ -13,10 +14,10 @@ public struct Account: CustomStringConvertible, Decodable, Sendable {
         capabilities[key]
     }
 
-    // MARK: CustomStringConvertible
+    /// Required for `CustomStringConvertible` conformance.
     public var description: String { name }
 
-    // MARK: Decodable
+    /// Required for `Decodable` conformance.
     public init(from decoder: any Decoder) throws {
         let container: KeyedDecodingContainer<Key> = try decoder.container(keyedBy: Key.self)
         name = try container.decode(String.self, forKey: .name)
