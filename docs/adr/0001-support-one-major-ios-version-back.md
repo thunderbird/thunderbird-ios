@@ -9,7 +9,7 @@ An update to [swift-nio-imap](https://github.com/apple/swift-nio-imap) requires 
 
 ## Decision
 
-We support one major iOS version back, which sets our minimum deployment target to iOS 26. This was agreed by the team, with sign-off from Alessandro.
+We support one major iOS version back, which sets our minimum deployment target to iOS 26. This was agreed by the team, with sign-off from Alessandro ("yup yup").
 
 ## Outcomes
 
