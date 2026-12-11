@@ -131,10 +131,10 @@ public struct Mailbox: CustomStringConvertible, Decodable, Equatable, Hashable, 
 /// Extends `Mailbox` with additional constructor methods.
 extension Mailbox {
     /// Builds method call tuples for `Mailbox/get`, `Mailbox/query`, and `Mailbox/set`.
-    /// 
+    ///
     /// These types help encode the method call into the JMAP request array format.
     /// They validate parameters and build method call JSON objects.
-    /// 
+    ///
     /// See RFC 8621 §4 for Mailbox methods and RFC 8620 for core method call semantics.
     ///
 

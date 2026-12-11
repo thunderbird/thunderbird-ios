@@ -45,7 +45,7 @@ public struct Email: Decodable, Equatable, Hashable, Identifiable, Sendable {
         public let subParts: [Self]?
 
         /// Creates a body part with the given metadata.
-        /// 
+        ///
         /// - Parameters:
         ///   - partID: The part identifier within the message, if present.
         ///   - blobID: The blob identifier, if present.

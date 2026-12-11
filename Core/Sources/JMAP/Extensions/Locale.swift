@@ -9,7 +9,7 @@ extension Locale {
 
     /// Generate a weighted `Accept-Language` HTTP request header matching the device's configured locales. The list is limited to the first five preferred languages and includes a wildcard fallback.
     /// JMAP services _should_ [localize user-facing strings](https://jmap.io/spec/rfc8620/#section-3.8) according to  header value.
-    /// 
+    ///
     /// - Returns: A header value suitable for the `Accept-Language` HTTP header.
     public static func acceptedLanguages() -> String {
         var languages: [String] = []
