@@ -4,13 +4,18 @@
 
 import Foundation
 
+/// Extends `URLSessions` with helpers for JMAP operators like fetching,
+/// handling, parsing, and decoding.
+/// - RFC 8620 (JMAP Core) — Method invocation and responses: https://datatracker.ietf.org/doc/rfc8620/
 extension URLSession {
-
-    /// Post methods to JMAP service.
-    /// - Parameter methods: One or more ``Method``s for JMAP service to perform
-    /// - Parameter url: API endpoint URL from ``Session``
-    /// - Parameter authorization: ``Authorization`` credentials or token for request header
-    /// - Returns: ``MethodResponse``
+    /// Posts one or more JMAP methods and returns their parsed responses.
+    ///
+    /// - Parameters:
+    ///   - methods: One or more ``Method``s for JMAP service to perform
+    ///   - url: API endpoint URL from ``Session``
+    ///   - authorization: ``Authorization`` credentials or token for request header
+    /// - Returns: An array of typed ``MethodResponse`` values.
+    /// - Throws: ``URLError`` if the request fails or the response cannot be decoded.
     public func jmapAPI(_ methods: [any Method], url: URL, authorization: Authorization) async throws -> [any MethodResponse] {
         let data: Data = try await data(for: try .jmapAPI(methods, url: url, authorization: authorization)).0
         let object: Any = try JSONSerialization.jsonObject(with: data)
@@ -86,17 +91,22 @@ extension URLSession {
         }
     }
 
-    /// Get JMAP session object from a service provider.
-    /// - Parameter server: ``Server`` configuration for JMAP service provider
-    /// - Returns: ``Session`` object containing available account(s), capabilities and service URLs
+    /// Fetches the JMAP Session object using a ``Server`` configuration.
+    ///
+    /// - Parameter server: The server configuration.
+    /// - Returns: The decoded ``Session`` accounts, capabilities, and service URLs.
+    /// - Throws: ``URLError`` for authentication failures or decoding issues.
     public func jmapSession(server: Server) async throws -> Session {
         try await jmapSession(host: server.host, port: server.port, authorization: server.authorization ?? .empty)
     }
 
-    /// Get JMAP session object from a service provider.
-    /// - Parameter host: Host name of the JMAP service provider; e.g., `api.fastmail.com`
-    /// - Parameter authorization: ``Authorization`` credentials or token for request header
-    /// - Returns: ``Session`` object containing available account(s), capabilities and service URLs
+    /// Fetches the JMAP Session object using host/port and authorization.
+    /// - Parameters:
+    ///   - host: Host name of the JMAP service provider.
+    ///   - port: Optional port number.
+    ///   - authorization: Authorization credentials or token.
+    /// - Returns: The decoded ``Session`` accounts, capabilities, and service URLs.
+    /// - Throws: ``URLError`` for authentication failures or decoding issues.
     public func jmapSession(host: String, port: Int? = nil, authorization: Authorization) async throws -> Session {
         let response: (Data, URLResponse) = try await data(for: try .jmapSession(host: host, port: port, authorization: authorization))
         switch (response.1 as? HTTPURLResponse)?.statusCode {

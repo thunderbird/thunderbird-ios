@@ -4,7 +4,8 @@
 
 import Foundation
 
-/// Filters narrow the returned responses when querying ``Email``, part of [JMAP core.](https://jmap.io/spec/rfc8620/#section-5.5)
+/// Filters narrow the returned responses when querying ``Email``
+/// Part of [JMAP core.](https://jmap.io/spec/rfc8620/#section-5.5)
 public struct Filter: CustomStringConvertible {
     public protocol Condition: CustomStringConvertible {
         var key: String { get }
@@ -16,7 +17,7 @@ public struct Filter: CustomStringConvertible {
         case or = "OR"
         case not = "NOT"
 
-        // MARK: CustomStringConvertible
+        /// Required for `CustomStringConvertible` conformance.
         public var description: String { rawValue }
     }
 
@@ -35,12 +36,13 @@ public struct Filter: CustomStringConvertible {
         ]
     }
 
-    // MARK: CustomStringConvertible
+    /// Required for `CustomStringConvertible` conformance.
     public var description: String {
         "Filter: \(conditions.map { "\($0)" }.joined(separator: "\(self.operator) "))"
     }
 }
 
+/// Extends `Filter.Condition` with accessors.
 extension Filter.Condition {
     public var object: [String: Any] {
         [
@@ -48,6 +50,6 @@ extension Filter.Condition {
         ]
     }
 
-    // MARK: CustomStringConvertible
+    /// Required for `CustomStringConvertible` conformance.
     public var description: String { "\(key): \(value)" }
 }

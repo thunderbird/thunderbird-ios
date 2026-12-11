@@ -4,9 +4,12 @@
 
 import Foundation
 
+/// Extends `JSONDecoder` to allow initialization from different decoding strategies.
+/// https://jmap.io/spec/rfc8620/#section-1.4
 extension JSONDecoder {
 
-    // https://jmap.io/spec/rfc8620/#section-1.4
+    /// Creates a decoder with the provided date decoding strategy.
+    /// - Parameter decodingStrategy: The date decoding strategy to apply (e.g., `.iso8601`).
     convenience init(date decodingStrategy: DateDecodingStrategy) {
         self.init()
         dateDecodingStrategy = decodingStrategy
