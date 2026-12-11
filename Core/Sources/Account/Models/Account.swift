@@ -347,29 +347,61 @@ extension Account {
 
 /// Adds functions for accessing emails and email details from the account.
 extension Account {
-    /// Fetches emails in the specified mailbox.
+    /// How many of a mailbox's newest messages ``emails(in:)`` fetches.
+    ///
+    /// Fetching every message instead can take minutes on a large mailbox, longer than the client waits for a command,
+    /// and holds up the account's other commands on the shared connection meanwhile. thunderbird-android syncs a
+    /// folder's newest 25 messages by default (`AccountDefaultsProvider.DEFAULT_VISIBLE_LIMIT`):
+    /// https://github.com/thunderbird/thunderbird-android/blob/9368fc26317eacf8701fb2fbd30328957cfaf90c/core/android/account/src/main/kotlin/net/thunderbird/core/android/account/AccountDefaultsProvider.kt#L46-L51
+    public static let visibleLimit: Int = 25
+
+    /// Fetches the newest emails in the specified mailbox, up to ``visibleLimit``.
     ///
     /// Each returned email records the mailbox's name and UIDVALIDITY, so ``email(_:)`` can open the same mailbox later
     /// and tell whether its UIDs still mean the same messages. Returns no emails without fetching when the server
-    /// reports the mailbox is empty.
+    /// reports the mailbox is empty. Messages flagged `\Deleted` are left out, so there may be fewer than
+    /// ``visibleLimit``; thunderbird-android leaves them out of a sync too (`NOT DELETED`).
     ///
     /// - Parameter mailbox: The mailbox to fetch emails from. Defaults to the INBOX.
-    /// - Throws: An error if fetching fails or protocol is not supported.
-    /// - Returns: An array of `Email` objects in the mailbox.
+    /// - Throws: An error if fetching fails or protocol is not supported, or ``IMAPError/unexpectedResponse(_:)``
+    ///   if the server didn't say how many messages the mailbox holds.
+    /// - Returns: The emails, newest first.
     public func emails(in mailbox: Mailbox = Mailbox("INBOX", role: .inbox)) async throws -> [Email] {
         switch emailProtocol {
         case .imap:
             let client: IMAPClient = try await imapClient
             let status: IMAP.Mailbox.Status = try await client.select(mailbox: IMAP.Mailbox.Name(mailbox.name))
-            guard status.messageCount != 0 else {
-                return []  // Fetching `1:*` from an empty mailbox is an error on some servers
+            // A server MUST report it: "The server MUST return the following untagged responses: EXISTS …" (RFC 9051,
+            // section 6.3.2). Without it the newest messages can't be found, and fetching all of them is what this
+            // avoids.
+            guard let count: Int = status.messageCount else {
+                throw IMAPError.unexpectedResponse("SELECT \(mailbox.name) didn't report a message count")
             }
-            let messages: MessageSet = try await client.fetch()
-            return messages.keys.sorted().reversed().map {
-                Email(messages[$0]!, mailboxName: mailbox.name, uidValidity: status.uidValidity)
+            guard let newest: SequenceSet = SequenceSet.newest(Self.visibleLimit, of: count) else {
+                return []  // An empty mailbox; fetching from it is an error on some servers
             }
+            let messages: MessageSet = try await client.fetch(newest)
+            return Self.emails(messages, mailboxName: mailbox.name, uidValidity: status.uidValidity)
         case .jmap:
             throw AccountError.emailAddressNotSupported
+        }
+    }
+
+    /// The emails for fetched `messages`, newest first, leaving out messages flagged `\Deleted`.
+    ///
+    /// `\Deleted` marks a message for removal at the next expunge, so it's on its way out of the mailbox.
+    /// thunderbird-android leaves such messages out when it syncs (`UID SEARCH … NOT DELETED` in `RealImapFolder`).
+    ///
+    /// - Parameters:
+    ///   - messages: Fetched messages, by sequence number.
+    ///   - mailboxName: The mailbox they were fetched from.
+    ///   - uidValidity: That mailbox's UIDVALIDITY.
+    static func emails(_ messages: MessageSet, mailboxName: String, uidValidity: UIDValidity?) -> [Email] {
+        messages.keys.sorted().reversed().compactMap { number in
+            guard let message: Message = messages[number], !message.flags.contains(.deleted) else {
+                return nil
+            }
+            return Email(message, mailboxName: mailboxName, uidValidity: uidValidity)
         }
     }
 
@@ -432,11 +464,11 @@ extension Account {
         }
     }
 
-    /// Fetch the emails in a mailbox, newest first.
+    /// Fetch the newest emails in a mailbox, newest first; for IMAP, up to ``visibleLimit`` (see ``emails(in:)``).
     ///
     /// - Parameter mailbox: The mailbox to fetch from.
     /// - Throws: An error if connecting, selecting the mailbox or fetching fails.
-    /// - Returns: The mailbox's emails.
+    /// - Returns: The mailbox's newest emails.
     public func emails(inMailbox mailbox: Mailbox) async throws -> [Email] {
         switch emailProtocol {
         case .imap:
