@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
+import BoltUI
 import SwiftUI
 
 /// A multi-entry address bar for collecting email addresses. allows users to type addresses and press Return to convert them into pills.
@@ -40,7 +41,7 @@ struct MultiAddressBar: View {
                 Text(headerText)
                     .fixedSize()
                     .fontWeight(.semibold)
-                    .foregroundStyle(.gray)
+                    .foregroundStyle(Color(.textIcon(.muted)))
 
                 TextField("", text: $entryString)
                     .textFieldStyle(.automatic)

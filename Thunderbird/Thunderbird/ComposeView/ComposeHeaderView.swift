@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/
 
 import Account
+import BoltUI
 import SwiftUI
 import Core
 
@@ -58,7 +59,7 @@ struct ComposeHeaderView: View {
         HStack {
             Text("from_header")
                 .fontWeight(.semibold)
-                .foregroundStyle(.gray)
+                .foregroundStyle(Color(.textIcon(.muted)))
 
             Menu(accountManager.account(for: selectedSender)?.name ?? "select an account") {
                 ForEach(accountManager.allAccounts) { account in
@@ -74,6 +75,7 @@ struct ComposeHeaderView: View {
                     }
                 }
             }
+            .foregroundStyle(Color(.textIcon(.brand)))
 
             Spacer()
         }
@@ -93,7 +95,8 @@ struct ComposeHeaderView: View {
                             showReplyTo.toggle()
                         }
                     }
-                    .foregroundStyle(.black)
+                    .contentTransition(.symbolEffect(.replace.magic(fallback: .downUp)))
+                    .foregroundStyle(Color(.textIcon(.secondary)))
                 }
 
                 if showReplyTo {
@@ -115,10 +118,11 @@ struct ComposeHeaderView: View {
                             .padding(4)
                             .padding(.horizontal, 12)
                     }
+                    .tint(Color(.textIcon(.brand)))
                     .overlay(
                         Capsule()
                             .stroke(lineWidth: 1)
-                            .foregroundStyle(.blue)
+                            .foregroundStyle(Color(.textIcon(.brand)))
                     )
                 }
             }
@@ -135,7 +139,7 @@ struct ComposeHeaderView: View {
             HStack {
                 Text("subject_header")
                     .fontWeight(.semibold)
-                    .foregroundStyle(.gray)
+                    .foregroundStyle(Color(.textIcon(.muted)))
                 TextField("", text: $subject, axis: .vertical)
                     .font(.subheadline)
                     .lineLimit(1...3)
